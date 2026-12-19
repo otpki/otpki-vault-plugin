@@ -1,0 +1,3 @@
+[submodule "proto/otpki-protobuf"]
+	path = proto/otpki-protobuf
+	url = https://github.com/otpki/otpki-protobuf
