@@ -1,0 +1,16 @@
+version: v2
+modules:
+  - path: otpki-protobuf/proto
+  - path: otpki-x509
+lint:
+  use:
+    - STANDARD
+  ignore:
+    - otpki-protobuf/proto/openapiv3
+breaking:
+  use:
+    - FILE
+deps:
+  - buf.build/googleapis/googleapis
+  - buf.build/bufbuild/protovalidate
+  - buf.build/omnitrust/pgprotopaginate

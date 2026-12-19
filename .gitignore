@@ -1,0 +1,15 @@
+gen/
+mocks/
+bin/
+build/
+.tool/
+.DS_Store
+.vscode/
+.idea/
+
+
+.superpowers/
+
+.env
+.env.*
+!.env.example

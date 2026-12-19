@@ -1,0 +1,323 @@
+syntax = "proto3";
+package otpki.public.plugin.certificate_authority.x509.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/duration.proto";
+import "otpki/common/core/key/v1/key.proto";
+import "otpki/common/x509/v1/x509.proto";
+
+// EndEntityProfileSubjectDNAttribute describes a single subject DN slot that
+// may be required, modifiable, and/or regex validated.
+message EndEntityProfileSubjectDNAttribute {
+  otpki.common.x509.v1.SubjectDNAttrType attribute_type = 1 [
+    (buf.validate.field).enum = {
+      not_in: [0]
+      defined_only: true
+    }
+  ];
+  string attribute_value = 2;
+  string oid = 3;
+  bool required = 4;
+  bool modifiable = 5;
+  bool validation = 6;
+  string regex = 7;
+}
+
+// EndEntityProfileSANAttribute describes a single subject alternative name slot.
+message EndEntityProfileSANAttribute {
+  otpki.common.x509.v1.SANAttrType attribute_type = 1 [
+    (buf.validate.field).enum = {
+      not_in: [0]
+      defined_only: true
+    }
+  ];
+  string attribute_value = 2;
+  string oid = 3;
+  bool required = 4;
+  bool modifiable = 5;
+  bool validation = 6;
+  string regex = 7;
+}
+
+// PartitionMode controls how CRL distribution points and CRLs are partitioned.
+enum PartitionMode {
+  PARTITION_MODE_UNSPECIFIED = 0;
+  PARTITION_MODE_FIXED = 1;
+  PARTITION_MODE_MSCOMPAT = 2;
+}
+
+// AuthorityConfig holds all X.509 specific data for a certificate authority:
+// the certificate template used when the CA cert is created, CRL settings, and
+// validation (CDP/AIA/OCSP) URIs. It is stored in
+// CertificateAuthority.provider_config.
+message AuthorityConfig {
+  // X.509 certificate template for the CA credential.
+  repeated otpki.common.x509.v1.SubjectDNAttribute subject_dn_attributes = 101;
+  repeated otpki.common.x509.v1.SANAttribute subject_alternative_name_attributes = 102;
+
+  // Name constraints for the CA cert (optional; only used for sub-CAs and root
+  // CAs that need them).
+  repeated string permitted_dns_domains = 110 [(buf.validate.field).repeated = {unique: true}];
+  repeated string permitted_ip_ranges = 111 [(buf.validate.field).repeated = {unique: true}];
+  repeated string permitted_email_addresses = 112 [(buf.validate.field).repeated = {unique: true}];
+  repeated string permitted_uri_domains = 113 [(buf.validate.field).repeated = {unique: true}];
+  repeated string excluded_dns_domains = 114 [(buf.validate.field).repeated = {unique: true}];
+  repeated string excluded_ip_ranges = 115 [(buf.validate.field).repeated = {unique: true}];
+  repeated string excluded_email_addresses = 116 [(buf.validate.field).repeated = {unique: true}];
+  repeated string excluded_uri_domains = 117 [(buf.validate.field).repeated = {unique: true}];
+
+  // Custom certificate extension ids requested for this CA cert. The provider
+  // resolves them from the store at issuance.
+  repeated string custom_certificate_ext_ids = 120 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {string: {uuid: true}}
+    }
+  ];
+
+  // Signature configuration.
+  otpki.common.x509.v1.SignatureAlgorithm signature_algorithm = 130 [
+    (buf.validate.field).enum.defined_only = true
+  ];
+  otpki.common.x509.v1.SignatureAlgorithm alternative_signature_algorithm = 131 [
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // CRL configuration.
+  google.protobuf.Duration crl_validity_period = 140;
+  google.protobuf.Duration delta_crl_validity_period = 141;
+  // Time before next_update to schedule a replacement CRL. Unset uses the default refresh window.
+  google.protobuf.Duration crl_overlap_period = 142;
+  PartitionMode crl_partition_mode = 143 [(buf.validate.field).enum.defined_only = true];
+  int64 num_crl_partitions = 144 [(buf.validate.field).int64.gte = 0];
+  bool crl_include_expired = 145;
+  // Minimum CRL number to issue per partition, as a positive decimal string.
+  // Use the empty string key for an unpartitioned CA, the decimal partition index for
+  // fixed partitions, or the lowercase public key hash for MS-compatible partitions.
+  // During migration, set each floor to one more than the highest published CRL
+  // number (full or delta) for that partition. Unset partitions start at 1.
+  map<string, string> initial_crl_numbers = 146;
+  // Include the rendered CRL distribution point URIs in the issuing distribution point extension.
+  bool include_crl_issuing_distribution_point = 147;
+
+  // Validation/issuance URIs. May contain Go template fragments rendered by
+  // the provider (e.g. {{.CertificateAuthorityId}}, {{.PartitionId}}).
+  repeated string crl_distribution_point_uris = 150 [(buf.validate.field).repeated = {unique: true}];
+  repeated string delta_crl_distribution_point_uris = 151 [(buf.validate.field).repeated = {unique: true}];
+  repeated string ocsp_uris = 152 [(buf.validate.field).repeated = {unique: true}];
+  repeated string issuer_uris = 153 [(buf.validate.field).repeated = {unique: true}];
+}
+
+// CertificatePolicy is an RFC 5280 policy identifier with optional qualifiers.
+message CertificatePolicy {
+  string oid = 1 [(buf.validate.field).string.min_len = 1];
+  repeated string cps_uris = 2;
+  repeated PolicyUserNotice user_notices = 3;
+}
+
+message PolicyUserNotice {
+  string explicit_text = 1;
+  PolicyNoticeReference notice_reference = 2;
+}
+
+message PolicyNoticeReference {
+  string organization = 1;
+  repeated int64 notice_numbers = 2;
+}
+
+// CertificateProfileConfig holds all X.509 specific data for a certificate
+// profile. It is stored in CertificateProfile.provider_config.
+message CertificateProfileConfig {
+  // Max path length for CA certificates. 0 means no max length unless
+  // max_path_length_zero is also set.
+  int64 max_path_length = 2;
+  bool max_path_length_zero = 3;
+
+  // Key type and signature algorithm constraints.
+  repeated otpki.common.core.key.v1.KeyType available_key_types = 10 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {enum: {defined_only: true not_in: [0]}}
+    }
+  ];
+  repeated otpki.common.core.key.v1.KeyType available_alternative_key_types = 11 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {enum: {defined_only: true not_in: [0]}}
+    }
+  ];
+  // Unspecified uses the issuing CA's configured algorithm. When both are
+  // unspecified, the signing key's default applies.
+  otpki.common.x509.v1.SignatureAlgorithm signature_algorithm = 12 [
+    (buf.validate.field).enum.defined_only = true
+  ];
+  otpki.common.x509.v1.SignatureAlgorithm alternative_signature_algorithm = 13 [
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // CSR override and OID filtering.
+  bool allow_csr_subject_dn_override = 20;
+  bool allow_csr_key_usage_override = 21;
+  bool allow_csr_extension_override = 22;
+  bool oid_list_is_allowlist = 23;
+  repeated string oid_list = 24 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {string: {pattern: "^([0-2])((\\.0)|(\\.[1-9][0-9]*))*$"}}
+    }
+  ];
+
+  // Basic constraints and key identifiers.
+  bool basic_constraints_valid = 30;
+  bool include_authority_key_identifier = 31;
+  otpki.common.x509.v1.HashAlgorithm aki_hash_algorithm = 32 [
+    (buf.validate.field).enum.defined_only = true
+  ];
+  bool include_subject_key_identifier = 33;
+  otpki.common.x509.v1.HashAlgorithm ski_hash_algorithm = 34 [
+    (buf.validate.field).enum.defined_only = true
+  ];
+
+  // Key usage / extended key usage.
+  bool use_key_usage = 40;
+  bool key_usage_critical = 41;
+  bool remove_encryption_usage_on_ecc_keys = 42;
+  repeated otpki.common.x509.v1.KeyUsage key_usages = 43 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {enum: {defined_only: true not_in: [0]}}
+    }
+  ];
+  bool use_extended_key_usage = 44;
+  bool extended_key_usage_critical = 45;
+  repeated otpki.common.x509.v1.ExtKeyUsage extended_key_usages = 46 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {enum: {defined_only: true not_in: [0]}}
+    }
+  ];
+
+  // Subject alternative names and issuer alternative name.
+  bool use_subject_alternative_name = 50;
+  bool subject_alternative_name_critical = 51;
+  bool use_issuer_alternative_name = 52;
+  bool issuer_alternative_name_critical = 53;
+
+  // Name constraints.
+  bool use_name_constraints = 55;
+  bool name_constraints_critical = 56;
+
+  // CRL distribution points and AIA/OCSP. URI fields may contain Go template
+  // fragments rendered with certificate authority, issuer, serial, and
+  // partition data during issuance.
+  bool use_crl_distribution_points = 60;
+  bool crl_distribution_points_critical = 61;
+  bool use_ca_defined_cdp = 62;
+  repeated string crl_distribution_point_uris = 63 [
+    (buf.validate.field).repeated = {unique: true}
+  ];
+  bool use_delta_crl_distribution_points = 64;
+  bool use_ca_defined_delta_cdp = 65;
+  repeated string delta_crl_distribution_point_uris = 66 [
+    (buf.validate.field).repeated = {unique: true}
+  ];
+  bool use_authority_information_access = 67;
+  bool use_ca_defined_ocsp_uri = 68;
+  repeated string ocsp_uris = 69 [(buf.validate.field).repeated = {unique: true}];
+  bool use_ca_defined_issuer_uri = 70;
+  repeated string issuer_uris = 71 [(buf.validate.field).repeated = {unique: true}];
+  bool ocsp_no_check = 72;
+
+  repeated CertificatePolicy certificate_policies = 73;
+  bool certificate_policies_critical = 74;
+
+  // CN prefix/suffix applied to the common name from the subject DN attributes.
+  string cn_prefix = 80;
+  string cn_suffix = 81;
+
+  // Custom EKU and certificate extension ids. The provider resolves them from
+  // the store at issuance so it always has the latest values.
+  repeated string custom_ext_key_usage_ids = 90 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {string: {uuid: true}}
+    }
+  ];
+  repeated string custom_certificate_ext_ids = 92 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {string: {uuid: true}}
+    }
+  ];
+}
+
+// EndEntityProfileConfig holds all X.509 specific data for an end-entity
+// profile. It is stored in EndEntityProfile.provider_config.
+message EndEntityProfileConfig {
+  // Ordered allowlists for subject DN and SAN values. Optional values become
+  // defaults. required values must be present in the end entity.
+  repeated EndEntityProfileSubjectDNAttribute subject_dn_attributes = 10;
+  repeated EndEntityProfileSANAttribute subject_alternative_name_attributes = 11;
+
+  // Name constraint and custom extension permissions.
+  bool use_name_constraints_permitted = 20;
+  bool name_constraints_permitted_required = 21;
+  bool use_name_constraints_excluded = 22;
+  bool name_constraints_excluded_required = 23;
+  // Allow the end entity to add custom certificate extensions in addition to
+  // the extensions configured by its certificate profile.
+  bool use_custom_certificate_exts = 24;
+}
+
+// EndEntityConfig holds all X.509 specific data for an end entity. It is
+// stored in EndEntity.provider_config.
+message EndEntityConfig {
+  // Full subject DN and SAN values.
+  repeated otpki.common.x509.v1.SubjectDNAttribute subject_dn_attributes = 10;
+  repeated otpki.common.x509.v1.SANAttribute subject_alternative_name_attributes = 11;
+
+  // Name constraints requested by/for this end entity.
+  repeated string permitted_dns_domains = 20 [(buf.validate.field).repeated = {unique: true}];
+  repeated string permitted_ip_ranges = 21 [(buf.validate.field).repeated = {unique: true}];
+  repeated string permitted_email_addresses = 22 [(buf.validate.field).repeated = {unique: true}];
+  repeated string permitted_uri_domains = 23 [(buf.validate.field).repeated = {unique: true}];
+  repeated string excluded_dns_domains = 24 [(buf.validate.field).repeated = {unique: true}];
+  repeated string excluded_ip_ranges = 25 [(buf.validate.field).repeated = {unique: true}];
+  repeated string excluded_email_addresses = 26 [(buf.validate.field).repeated = {unique: true}];
+  repeated string excluded_uri_domains = 27 [(buf.validate.field).repeated = {unique: true}];
+
+  // Custom certificate extension ids requested by this end entity. They are
+  // combined with the certificate profile extensions (profile first, then
+  // entity) and resolved from the store before issuance.
+  repeated string custom_certificate_ext_ids = 30 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {string: {uuid: true}}
+    }
+  ];
+}
+
+// CertificateMetadata is the provider-specific metadata attached to a stored
+// Certificate.
+message CertificateMetadata {
+  bytes serial_number = 1;
+  bool is_ca = 2;
+
+  // Additional fields used by inspection and CRL handling.
+  string partition_identifier = 8;
+  otpki.common.x509.v1.SignatureAlgorithm signature_algorithm = 9 [
+    (buf.validate.field).enum.defined_only = true
+  ];
+  repeated otpki.common.x509.v1.KeyUsage key_usages = 10 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {enum: {defined_only: true not_in: [0]}}
+    }
+  ];
+  repeated otpki.common.x509.v1.ExtKeyUsage extended_key_usages = 11 [
+    (buf.validate.field).repeated = {
+      unique: true
+      items: {enum: {defined_only: true not_in: [0]}}
+    }
+  ];
+}

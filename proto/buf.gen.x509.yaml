@@ -1,0 +1,29 @@
+version: v2
+
+managed:
+  enabled: true
+  disable:
+    - file_option: go_package
+      module: buf.build/googleapis/googleapis
+    - file_option: go_package
+      module: buf.build/bufbuild/protovalidate
+  override:
+    - file_option: go_package
+      path: openapiv3
+      value: github.com/otpki/otpki-vault/gen/openapiv3
+    - file_option: go_package_prefix
+      value: github.com/otpki/otpki-vault/gen
+      path: otpki/common
+    - file_option: go_package_prefix
+      value: github.com/otpki/otpki-vault/gen
+      path: otpki/public/plugin/certificate_authority/x509
+
+plugins:
+  - local: protoc-gen-go
+    out: ../gen
+    opt: paths=source_relative
+
+inputs:
+  - directory: .
+    paths:
+      - otpki-x509/otpki/public

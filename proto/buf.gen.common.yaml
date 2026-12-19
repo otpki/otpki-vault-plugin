@@ -1,0 +1,29 @@
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package
+      path: openapiv3
+      value: github.com/otpki/otpki-vault/gen/openapiv3
+    - file_option: go_package
+      module: buf.build/omnitrust/pgprotopaginate
+      value: buf.build/gen/go/omnitrust/pgprotopaginate/protocolbuffers/go/otpki/pgprotopaginate/v1
+    - file_option: go_package_prefix
+      value: github.com/otpki/otpki-vault/gen
+      path: otpki/common
+  disable:
+    - file_option: go_package
+      module: buf.build/googleapis/googleapis
+    - file_option: go_package
+      module: buf.build/bufbuild/protovalidate
+
+plugins:
+  - local: protoc-gen-go
+    out: ../gen
+    opt: paths=source_relative
+
+inputs:
+  - directory: otpki-protobuf/proto
+    paths:
+      - otpki-protobuf/proto/otpki/common
+      - otpki-protobuf/proto/openapiv3
