@@ -12,6 +12,7 @@ require (
 	github.com/hashicorp/vault/sdk v0.26.0
 	github.com/otpki/otpki-pkg v0.0.0-20261218182909-90889e26b771
 	github.com/stretchr/testify v1.12.1
+	go.uber.org/mock v0.6.0
 	golang.org/x/oauth2 v0.37.0
 	google.golang.org/genproto/googleapis/api v0.0.0-20260921155816-b14227669459
 	google.golang.org/protobuf v1.36.12

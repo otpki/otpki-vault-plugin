@@ -1,5 +1,5 @@
 gen/
-mocks/
+mocks
 bin/
 build/
 .tool/

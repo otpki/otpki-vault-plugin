@@ -8,7 +8,7 @@ import (
 // Cache owns the OT PKI client for a mount. Its zero value is ready for use.
 type Cache struct {
 	mu     sync.Mutex
-	client *Client
+	client API
 	config Config
 }
 
@@ -24,7 +24,7 @@ func (c *Cache) Close() {
 }
 
 // Get reuses a client while the mount configuration is unchanged.
-func (c *Cache) Get(ctx context.Context, cfg Config) (*Client, error) {
+func (c *Cache) Get(ctx context.Context, cfg Config) (API, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.client != nil && c.config == cfg {

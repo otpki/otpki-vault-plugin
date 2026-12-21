@@ -19,12 +19,15 @@ func Factory(ctx context.Context, c *logical.BackendConfig) (logical.Backend, er
 
 type backend struct {
 	*framework.Backend
-	clients otpki.Cache
+	clients interface {
+		Get(context.Context, otpki.Config) (otpki.API, error)
+		Close()
+	}
 }
 
 // newBackend constructs the OT PKI secrets engine. Setup is performed by Factory.
 func newBackend() *backend {
-	b := &backend{}
+	b := &backend{clients: &otpki.Cache{}}
 	b.Backend = &framework.Backend{
 		BackendType:  logical.TypeLogical,
 		Help:         "Issue X.509 certificates and fetch the CA chain from OT PKI.",
