@@ -2,17 +2,18 @@ package plugin
 
 import (
 	"context"
-	"fmt"
+
+	"github.com/otpki/otpki-vault/internal/plugin/store"
 
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
-	"github.com/otpki/otpki-vault/internal/otpki"
+	"github.com/otpki/otpki-vault/internal/plugin/otpki"
 )
 
 func (b *backend) pathConfig() *framework.Path {
 	return &framework.Path{
 		Pattern:      "config$",
-		HelpSynopsis: "Configure the OT PKI connection and CA to read.",
+		HelpSynopsis: "Configure the OT PKI connection and issuing CA.",
 		Fields: map[string]*framework.FieldSchema{
 			"endpoint":                 {Type: framework.TypeString, Description: "OT PKI HTTPS base URL."},
 			"token_url":                {Type: framework.TypeString, Description: "OAuth2 client credentials token URL."},
@@ -24,8 +25,17 @@ func (b *backend) pathConfig() *framework.Path {
 		Operations: map[logical.Operation]framework.OperationHandler{
 			logical.UpdateOperation: &framework.PathOperation{Callback: b.writeConfig},
 			logical.ReadOperation:   &framework.PathOperation{Callback: b.readConfig},
+			logical.DeleteOperation: &framework.PathOperation{Callback: b.deleteConfig},
 		},
 	}
+}
+
+func (b *backend) deleteConfig(ctx context.Context, req *logical.Request, _ *framework.FieldData) (*logical.Response, error) {
+	if err := req.Storage.Delete(ctx, "config"); err != nil {
+		return nil, err
+	}
+	b.clients.Close()
+	return nil, nil
 }
 
 func (b *backend) writeConfig(ctx context.Context, req *logical.Request, data *framework.FieldData) (*logical.Response, error) {
@@ -50,20 +60,8 @@ func (b *backend) writeConfig(ctx context.Context, req *logical.Request, data *f
 	return nil, req.Storage.Put(ctx, entry)
 }
 
-func loadConfig(ctx context.Context, storage logical.Storage) (*otpki.Config, error) {
-	entry, err := storage.Get(ctx, "config")
-	if err != nil || entry == nil {
-		return nil, err
-	}
-	var cfg otpki.Config
-	if err := entry.DecodeJSON(&cfg); err != nil {
-		return nil, fmt.Errorf("decode OT PKI configuration: %w", err)
-	}
-	return &cfg, nil
-}
-
 func (b *backend) readConfig(ctx context.Context, req *logical.Request, _ *framework.FieldData) (*logical.Response, error) {
-	cfg, err := loadConfig(ctx, req.Storage)
+	cfg, err := store.LoadConfig(ctx, req.Storage)
 	if err != nil || cfg == nil {
 		return nil, err
 	}

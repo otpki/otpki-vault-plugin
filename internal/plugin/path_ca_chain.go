@@ -5,9 +5,10 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/otpki/otpki-vault/internal/plugin/store"
+
 	"github.com/hashicorp/vault/sdk/framework"
 	"github.com/hashicorp/vault/sdk/logical"
-	"github.com/otpki/otpki-vault/internal/otpki"
 )
 
 func (b *backend) pathCAChain() *framework.Path {
@@ -21,18 +22,18 @@ func (b *backend) pathCAChain() *framework.Path {
 }
 
 func (b *backend) readCAChain(ctx context.Context, req *logical.Request, _ *framework.FieldData) (*logical.Response, error) {
-	cfg, err := loadConfig(ctx, req.Storage)
+	cfg, err := store.LoadConfig(ctx, req.Storage)
 	if err != nil {
 		return nil, err
 	}
 	if cfg == nil {
 		return logical.ErrorResponse("configure OT PKI at config before reading the CA chain"), nil
 	}
-	client, err := b.getClient(ctx, *cfg)
+	client, err := b.clients.Get(ctx, *cfg)
 	if err != nil {
 		return nil, err
 	}
-	chain, err := otpki.FetchCAChain(ctx, client, cfg.CertificateAuthorityID)
+	chain, err := client.FetchCAChain(ctx, cfg.CertificateAuthorityID)
 	if err != nil {
 		return nil, err
 	}

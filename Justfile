@@ -65,15 +65,15 @@ lint-fix target="./...":
 tidy:
     go mod tidy
 
-test-ci: gen-proto
+test-ci:
     go test -short -timeout 2m ./...
 
-test: gen-proto
+test:
     go test -timeout 10m ./...
 
 build: build-go
 
-build-go: gen-proto
+build-go:
   mkdir -p bin
   go build -o bin/otpki-vault ./cmd 
 
@@ -96,5 +96,17 @@ gen-proto:
     buf generate --template buf.gen.x509.yaml
 
 # Read a real CA through the Vault backend using .env credentials.
-live-test ca_id: gen-proto
+live-test ca_id:
     OTPKI_LIVE_TEST=1 OTPKI_CA_ID="{{ ca_id }}" go test ./internal/plugin -run '^TestLiveCAChain$' -v -count=1
+
+# Issue a certificate for each key type using existing OT PKI profiles and .env credentials.
+live-issue ca_id end_entity_profile_id certificate_profile_id:
+    OTPKI_LIVE_ISSUE=1 OTPKI_CA_ID="{{ ca_id }}" OTPKI_END_ENTITY_PROFILE_ID="{{ end_entity_profile_id }}" OTPKI_CERTIFICATE_PROFILE_ID="{{ certificate_profile_id }}" go test ./internal/plugin -run '^TestLiveIssue$' -v -count=1
+
+# Sign one CSR using existing OT PKI profiles and .env credentials.
+live-sign ca_id end_entity_profile_id certificate_profile_id:
+    OTPKI_LIVE_SIGN=1 OTPKI_CA_ID="{{ ca_id }}" OTPKI_END_ENTITY_PROFILE_ID="{{ end_entity_profile_id }}" OTPKI_CERTIFICATE_PROFILE_ID="{{ certificate_profile_id }}" go test ./internal/plugin -run '^TestLiveSign$' -v -count=1
+
+# Run the compiled plugin in a disposable local Vault with the mock OT PKI API.
+test-integration:
+    OTPKI_VAULT_INTEGRATION=1 go test -race -count=1 -timeout 5m ./test/integration
