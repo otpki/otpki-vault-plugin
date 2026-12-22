@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	myPlugin "github.com/otpki/otpki-vault/internal/plugin"
+	otpkiPlugin "github.com/otpki/otpki-vault/internal/plugin"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/vault/api"
@@ -22,7 +22,7 @@ func main() {
 	tlsProviderFunc := api.VaultPluginTLSProvider(tlsConfig)
 
 	err := plugin.ServeMultiplex(&plugin.ServeOpts{
-		BackendFactoryFunc: myPlugin.Factory,
+		BackendFactoryFunc: otpkiPlugin.Factory,
 		TLSProviderFunc:    tlsProviderFunc,
 	})
 	if err != nil {
