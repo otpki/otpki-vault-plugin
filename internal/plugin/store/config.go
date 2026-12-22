@@ -8,7 +8,6 @@ import (
 	"github.com/otpki/otpki-vault/internal/plugin/otpki"
 )
 
-// LoadConfig reads the mount configuration.
 func LoadConfig(ctx context.Context, storage logical.Storage) (*otpki.Config, error) {
 	entry, err := storage.Get(ctx, "config")
 	if err != nil || entry == nil {

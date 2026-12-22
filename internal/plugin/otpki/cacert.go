@@ -9,8 +9,6 @@ import (
 	cav1 "github.com/otpki/otpki-vault/gen/otpki/public/issuance/certificate_authority/v1"
 )
 
-// FetchCAChain returns PEM certificates in OT PKI's order: selected CA first,
-// followed by its issuers, with the root last. No CA material is stored locally.
 func (c *Client) FetchCAChain(ctx context.Context, caID string) ([]string, error) {
 	resp, err := c.certificateAuthorities.GetCertificateAuthority(ctx, &cav1.GetCertificateAuthorityRequest{Id: caID})
 	if err != nil {

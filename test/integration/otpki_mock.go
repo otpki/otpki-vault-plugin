@@ -1,4 +1,3 @@
-// Package integration provides fixtures for plugin integration tests.
 package integration
 
 import (
@@ -32,11 +31,6 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// OTPKIMock serves the OAuth, CA lookup, enrollment, certificate lookup,
-// and revocation routes used by the plugin. It accepts inline end entities and immediately
-// issues certificates, copying the CSR subject and SANs. It does not emulate
-// OT PKI profile policies, persistence, or deferred enrollment.
-// Exported fixture values must not be modified after construction.
 type OTPKIMock struct {
 	certificatev1connect.UnimplementedCertificateServiceHandler
 	issued      map[string]*certv1.Certificate
@@ -61,8 +55,6 @@ type OTPKIMock struct {
 	requests  []*enrollerv1.EnrollRequest
 }
 
-// NewOTPKIMock starts an isolated HTTPS fixture and registers cleanup with tb.
-// Config enables tls_skip_verify for the fixture's self-signed TLS certificate.
 func NewOTPKIMock(tb testing.TB) *OTPKIMock {
 	tb.Helper()
 	m := &OTPKIMock{
@@ -96,7 +88,6 @@ func NewOTPKIMock(tb testing.TB) *OTPKIMock {
 	return m
 }
 
-// Config returns settings suitable for writing to the plugin's config path.
 func (m *OTPKIMock) Config() map[string]any {
 	return map[string]any{
 		"endpoint": m.Server.URL, "token_url": m.Server.URL + "/token",
@@ -105,8 +96,6 @@ func (m *OTPKIMock) Config() map[string]any {
 	}
 }
 
-// Enrollments returns independent snapshots of authenticated enrollment attempts,
-// including attempts rejected by the mock's request validation.
 func (m *OTPKIMock) Enrollments() []*enrollerv1.EnrollRequest {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -139,7 +128,6 @@ func (m *OTPKIMock) serveToken(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"access_token": m.token, "token_type": "Bearer", "expires_in": 3600})
 }
 
-// GetCertificateAuthority returns the fixture's intermediate-to-root chain.
 func (m *OTPKIMock) GetCertificateAuthority(_ context.Context, req *publiccav1.GetCertificateAuthorityRequest) (*publiccav1.GetCertificateAuthorityResponse, error) {
 	if req.GetId() != m.CAID {
 		return nil, connect.NewError(connect.CodeNotFound, "unknown CA")
@@ -148,7 +136,6 @@ func (m *OTPKIMock) GetCertificateAuthority(_ context.Context, req *publiccav1.G
 	return &publiccav1.GetCertificateAuthorityResponse{CertificateAuthority: proto.CloneOf(ca)}, nil
 }
 
-// Enroll signs a DER PKCS#10 CSR with the mock intermediate CA.
 func (m *OTPKIMock) Enroll(_ context.Context, req *enrollerv1.EnrollRequest) (*enrollerv1.EnrollResponse, error) {
 	m.mu.Lock()
 	m.requests = append(m.requests, proto.CloneOf(req))
@@ -225,7 +212,6 @@ func mockCA(tb testing.TB, name string, parent *x509.Certificate, parentKey ed25
 	return cert, key
 }
 
-// GetCertificateBySerialNumber looks up an issued mock certificate.
 func (m *OTPKIMock) GetCertificateBySerialNumber(_ context.Context, r *publiccert.GetCertificateBySerialNumberRequest) (*publiccert.GetCertificateBySerialNumberResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -236,7 +222,6 @@ func (m *OTPKIMock) GetCertificateBySerialNumber(_ context.Context, r *publiccer
 	return &publiccert.GetCertificateBySerialNumberResponse{Certificate: proto.CloneOf(cert)}, nil
 }
 
-// RevokeCertificates records a revocation submission for an issued certificate.
 func (m *OTPKIMock) RevokeCertificates(_ context.Context, r *publiccert.RevokeCertificatesRequest) (*publiccert.RevokeCertificatesResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -252,7 +237,6 @@ func (m *OTPKIMock) RevokeCertificates(_ context.Context, r *publiccert.RevokeCe
 	return nil, connect.NewError(connect.CodeNotFound, "unknown certificate")
 }
 
-// Revocations returns independent snapshots of revocation submissions.
 func (m *OTPKIMock) Revocations() []*publiccert.RevokeCertificatesRequest {
 	m.mu.Lock()
 	defer m.mu.Unlock()

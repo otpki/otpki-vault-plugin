@@ -1,4 +1,3 @@
-// Package otpki accesses OT PKI using generated ConnectRPC clients.
 package otpki
 
 import (
@@ -20,7 +19,6 @@ import (
 	"golang.org/x/oauth2/clientcredentials"
 )
 
-// Config contains the connection and the CA selected for a Vault mount.
 type Config struct {
 	Endpoint               string `json:"endpoint"`
 	TokenURL               string `json:"token_url"`
@@ -30,7 +28,6 @@ type Config struct {
 	TLSSkipVerify          bool   `json:"tls_skip_verify"`
 }
 
-// Validate checks the required connection settings without contacting OT PKI.
 func (c Config) Validate() error {
 	for name, value := range map[string]string{"endpoint": c.Endpoint, "token_url": c.TokenURL} {
 		u, err := url.Parse(value)
@@ -61,9 +58,8 @@ func NewClient(ctx context.Context, cfg Config) (*Client, error) {
 	}
 	transport := defaultTransport.Clone()
 	transport.TLSClientConfig = &tls.Config{
-		MinVersion: tls.VersionTLS12,
-		// Explicitly enabled by the operator for local development only.
-		InsecureSkipVerify: cfg.TLSSkipVerify, //nolint:gosec // Config defaults to verification enabled.
+		MinVersion:         tls.VersionTLS12,
+		InsecureSkipVerify: cfg.TLSSkipVerify, //nolint:gosec
 	}
 	httpClient := &http.Client{
 		Transport: transport,

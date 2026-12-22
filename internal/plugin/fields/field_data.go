@@ -6,7 +6,6 @@ import (
 	"github.com/hashicorp/vault/sdk/framework"
 )
 
-// Get reads a typed field and applies its schema default.
 func Get[T any](data *framework.FieldData, fieldName string) (T, error) {
 	var zero T
 	value, ok, err := data.GetOkErr(fieldName)

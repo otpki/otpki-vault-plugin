@@ -13,14 +13,12 @@ import (
 	"github.com/otpki/otpki-vault/internal/plugin/otpki"
 )
 
-// ResponseOptions selects certificate and private key response encodings.
 type ResponseOptions struct {
 	Format           string
 	PrivateKeyFormat string
 	RemoveRoots      bool
 }
 
-// FormatResponse encodes issued material for the Vault response.
 func FormatResponse(issued *otpki.IssuedCertificate, keyType string, options ResponseOptions) (map[string]any, error) {
 	keyBlock, _ := pem.Decode([]byte(issued.PrivateKey))
 	if keyBlock == nil {

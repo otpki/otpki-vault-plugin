@@ -12,14 +12,12 @@ import (
 	"strings"
 )
 
-// KeyConfig specifies the key generated for certificates issued by a role.
 type KeyConfig struct {
 	KeyType      string `json:"key_type"`
 	KeyBits      int    `json:"key_bits"`
 	ParameterSet string `json:"parameter_set,omitempty"`
 }
 
-// Validate applies defaults and checks supported key types and sizes.
 func (c *KeyConfig) Validate() error {
 	if c.KeyType == "" {
 		c.KeyType = "rsa"
@@ -101,7 +99,6 @@ func (c *KeyConfig) generate() (crypto.Signer, error) {
 	}
 }
 
-// CheckPublicKey checks a CSR key against the role's type and minimum size.
 func (c *KeyConfig) CheckPublicKey(publicKey crypto.PublicKey) error {
 	if err := c.Validate(); err != nil {
 		return err

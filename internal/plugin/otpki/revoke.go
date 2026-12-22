@@ -7,8 +7,6 @@ import (
 	certv1 "github.com/otpki/otpki-vault/gen/otpki/public/issuance/certificate/v1"
 )
 
-// Revoke submits revocation for a certificate belonging to the selected CA.
-// Work item IDs identify asynchronous OT PKI jobs, not completed revocations.
 func (c *Client) Revoke(ctx context.Context, caID string, serial []byte) ([]string, error) {
 	found, err := c.certificates.GetCertificateBySerialNumber(ctx, &certv1.GetCertificateBySerialNumberRequest{SerialNumber: serial})
 	if err != nil {

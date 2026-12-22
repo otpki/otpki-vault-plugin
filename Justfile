@@ -6,14 +6,19 @@ set dotenv-load := true
 
 root          := justfile_directory()
 tool_path     := root / ".tool/bin"
-gen_path                    := root / "gen"
+gen_path      := root / "gen"
+bin_path      := root / "bin"
 
 export PATH := tool_path + ":" + env_var("PATH")
 export AQUA_ROOT_DIR := root + "/.tool"
 export AQUA_DISABLE_POLICY := "true"
+export VAULT_ADDR := env_var_or_default("VAULT_ADDR", "http://127.0.0.1:18200")
+export VAULT_TOKEN := env_var_or_default("VAULT_TOKEN", "root")
 
 default:
     @just --list
+
+
 
 shell:
     exec "${SHELL:-/bin/sh}" -i
@@ -74,8 +79,8 @@ test:
 build: build-go
 
 build-go:
-  mkdir -p bin
-  go build -o bin/otpki-vault ./cmd 
+  mkdir -p "{{ bin_path }}"
+  go build -o "{{ bin_path }}/otpki-vault" ./cmd
 
 # Check reachable code for known vulnerabilities.
 vulncheck:
@@ -84,8 +89,8 @@ vulncheck:
 regen: clean gen
 
 clean:
-    rm -rf gen && \
-    mkdir -p gen
+    rm -rf "{{gen_path}}" && \
+    mkdir -p "{{gen_path}}"
 
 gen: gen-proto gen-mocks
 
@@ -101,3 +106,30 @@ test-integration:
 
 gen-mocks:
     mockgen -destination=internal/plugin/mocks/client.go -package=mocks -mock_names=API=MockClient -source=internal/plugin/otpki/api.go
+
+## Local development scripts ##
+up:
+    docker compose up -d --wait --wait-timeout 300
+
+down:
+    docker compose down --volumes --remove-orphans
+    rm -f scripts/bootstrap.json
+
+bootstrap:
+    go run ./scripts/bootstrap.go
+
+vault-up:
+    bash ./scripts/vault-dev.sh up
+
+vault-down:
+    bash ./scripts/vault-dev.sh down
+
+configure-vault:
+    bash ./scripts/configure-vault.sh
+
+mount-vault: build
+    bash ./scripts/mount-vault.sh "{{ bin_path }}"
+
+vault-test:
+    bash ./scripts/test-vault.sh
+

@@ -1,16 +1,10 @@
 package integration_test
 
 import (
-	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/pem"
-	"net"
 	"strings"
 	"testing"
 	"time"
@@ -18,22 +12,18 @@ import (
 	"github.com/hashicorp/vault/sdk/helper/certutil"
 	"github.com/hashicorp/vault/sdk/logical"
 	providerx509 "github.com/otpki/otpki-vault/gen/otpki/public/plugin/certificate_authority/x509/v1"
-	"github.com/otpki/otpki-vault/internal/plugin"
 	"github.com/otpki/otpki-vault/test/integration"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestOTPKIMockIssueOptions(t *testing.T) {
-	mock := integration.NewOTPKIMock(t)
-	call := backendClient(t)
-	call(t, logical.UpdateOperation, "config", mock.Config())
-	call(t, logical.UpdateOperation, "roles/options", map[string]any{
-		"end_entity_profile_id": mock.EndEntityProfileID, "certificate_profile_id": mock.CertificateProfileID,
-		"key_type": "ec",
-	})
 	for _, format := range []string{"pem", "der", "pem_bundle"} {
 		t.Run(format, func(t *testing.T) {
+			mock := integration.NewOTPKIMock(t)
+			b := testBackend(t)
+			b.request(t, logical.UpdateOperation, "config", mock.Config())
+			b.request(t, logical.UpdateOperation, "roles/options", roleData(mock, "ec"))
 			notAfter := time.Now().Add(30 * time.Minute).UTC().Truncate(time.Second)
 			data := map[string]any{
 				"common_name": "cn.example.com", "alt_names": "service.example.com,test@example.com",
@@ -48,7 +38,7 @@ func TestOTPKIMockIssueOptions(t *testing.T) {
 				delete(data, "common_name")
 				data["private_key_format"] = "der"
 			}
-			resp := call(t, logical.UpdateOperation, "issue/options", data)
+			resp := b.request(t, logical.UpdateOperation, "issue/options", data)
 			certValue, _ := resp.Data["certificate"].(string)
 			keyValue, _ := resp.Data["private_key"].(string)
 			var cert *x509.Certificate
@@ -87,7 +77,8 @@ func TestOTPKIMockIssueOptions(t *testing.T) {
 			}
 			assert.ElementsMatch(t, wantDNS, cert.DNSNames)
 			requests := mock.Enrollments()
-			enrollment := requests[len(requests)-1]
+			require.Len(t, requests, 1)
+			enrollment := requests[0]
 			assert.Equal(t, notAfter, enrollment.EndEntity.GetValidityEndDate().AsTime())
 			csr, err := x509.ParseCertificateRequest(enrollment.Enrollment.Request.Data)
 			require.NoError(t, err)
@@ -104,18 +95,15 @@ func TestOTPKIMockIssueOptions(t *testing.T) {
 }
 
 func TestOTPKIMockPlugin(t *testing.T) {
-	mock := integration.NewOTPKIMock(t)
-	call := backendClient(t)
-	call(t, logical.UpdateOperation, "config", mock.Config())
-	chain := call(t, logical.ReadOperation, "cert/ca_chain", nil)
-	assert.Equal(t, strings.Join(mock.CAChain, ""), chain.Data["certificate"], "plugin did not receive the mock CA chain in issuer-to-root order")
 	for _, keyType := range []string{"rsa", "ec", "ed25519"} {
 		t.Run(keyType, func(t *testing.T) {
-			call(t, logical.UpdateOperation, "roles/"+keyType, map[string]any{
-				"end_entity_profile_id": mock.EndEntityProfileID, "certificate_profile_id": mock.CertificateProfileID,
-				"key_type": keyType,
-			})
-			resp := call(t, logical.UpdateOperation, "issue/"+keyType, map[string]any{
+			mock := integration.NewOTPKIMock(t)
+			b := testBackend(t)
+			b.request(t, logical.UpdateOperation, "config", mock.Config())
+			chain := b.request(t, logical.ReadOperation, "cert/ca_chain", nil)
+			assert.Equal(t, strings.Join(mock.CAChain, ""), chain.Data["certificate"], "plugin did not receive the mock CA chain in issuer-to-root order")
+			b.request(t, logical.UpdateOperation, "roles/"+keyType, roleData(mock, keyType))
+			resp := b.request(t, logical.UpdateOperation, "issue/"+keyType, map[string]any{
 				"common_name": "service.example.com", "alt_names": "service.example.com,www.example.com", "ttl": "2h",
 			})
 			certPEM, _ := resp.Data["certificate"].(string)
@@ -128,18 +116,19 @@ func TestOTPKIMockPlugin(t *testing.T) {
 			assert.GreaterOrEqual(t, delta, -10*time.Second, "mock did not honor requested TTL")
 			assert.LessOrEqual(t, delta, time.Second, "mock did not honor requested TTL")
 			verifyChain(t, mock, pair.Leaf)
+			requests := mock.Enrollments()
+			require.Len(t, requests, 1)
+			requests[0].EndEntity.DisplayName = "changed"
+			assert.Equal(t, "service.example.com", mock.Enrollments()[0].GetEndEntity().GetDisplayName(), "enrollment snapshots share mutable state")
 		})
 	}
 	t.Run("sign", func(t *testing.T) {
-		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		require.NoError(t, err)
-		csrDER, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
-			Subject:  pkix.Name{CommonName: "service.example.com", Organization: []string{"Integration Test"}},
-			DNSNames: []string{"service.example.com"}, IPAddresses: []net.IP{net.ParseIP("192.0.2.1")},
-			EmailAddresses: []string{"test@example.com"},
-		}, key)
-		require.NoError(t, err)
-		resp := call(t, logical.UpdateOperation, "sign/ec", map[string]any{
+		mock := integration.NewOTPKIMock(t)
+		b := testBackend(t)
+		b.request(t, logical.UpdateOperation, "config", mock.Config())
+		b.request(t, logical.UpdateOperation, "roles/ec", roleData(mock, "ec"))
+		key, csrDER := certificateRequest(t)
+		resp := b.request(t, logical.UpdateOperation, "sign/ec", map[string]any{
 			"csr": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: csrDER})),
 		})
 		certPEM, _ := resp.Data["certificate"].(string)
@@ -157,11 +146,8 @@ func TestOTPKIMockPlugin(t *testing.T) {
 		}
 		assert.NotContains(t, resp.Data, "private_key", "sign response included a private key")
 		verifyChain(t, mock, pair.Leaf)
+		require.Len(t, mock.Enrollments(), 1)
 	})
-	requests := mock.Enrollments()
-	require.Len(t, requests, 4)
-	requests[0].EndEntity.DisplayName = "changed"
-	assert.Equal(t, "service.example.com", mock.Enrollments()[0].GetEndEntity().GetDisplayName(), "enrollment snapshots share mutable state")
 }
 
 func TestOTPKIMockRejectsInvalidConfiguration(t *testing.T) {
@@ -171,49 +157,12 @@ func TestOTPKIMockRejectsInvalidConfiguration(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mock := integration.NewOTPKIMock(t)
-			storage := &logical.InmemStorage{}
-			cfg := logical.TestBackendConfig()
-			cfg.StorageView = storage
-			b, err := plugin.Factory(t.Context(), cfg)
-			require.NoError(t, err)
-			t.Cleanup(func() { b.Cleanup(context.Background()) })
+			b := testBackend(t)
 			config := mock.Config()
 			config[tc.field] = tc.value
-			resp, err := b.HandleRequest(t.Context(), &logical.Request{Operation: logical.UpdateOperation, Path: "config", Storage: storage, Data: config})
-			require.NoError(t, err)
-			if resp != nil {
-				require.NoError(t, resp.Error(), "configure")
-			}
-			resp, err = b.HandleRequest(t.Context(), &logical.Request{Operation: logical.ReadOperation, Path: "cert/ca_chain", Storage: storage})
+			b.request(t, logical.UpdateOperation, "config", config)
+			resp, err := b.backend.HandleRequest(t.Context(), &logical.Request{Operation: logical.ReadOperation, Path: "cert/ca_chain", Storage: b.storage})
 			assert.True(t, err != nil || (resp != nil && resp.IsError()), "expected request to fail")
 		})
 	}
-}
-
-func backendClient(t *testing.T) func(*testing.T, logical.Operation, string, map[string]any) *logical.Response {
-	t.Helper()
-	storage := &logical.InmemStorage{}
-	cfg := logical.TestBackendConfig()
-	cfg.StorageView = storage
-	b, err := plugin.Factory(t.Context(), cfg)
-	require.NoError(t, err)
-	t.Cleanup(func() { b.Cleanup(context.Background()) })
-	return func(t *testing.T, op logical.Operation, path string, data map[string]any) *logical.Response {
-		t.Helper()
-		resp, err := b.HandleRequest(t.Context(), &logical.Request{Operation: op, Path: path, Storage: storage, Data: data})
-		require.NoError(t, err, "%s", path)
-		if resp != nil {
-			require.NoError(t, resp.Error(), "%s", path)
-		}
-		return resp
-	}
-}
-
-func verifyChain(t *testing.T, mock *integration.OTPKIMock, cert *x509.Certificate) {
-	t.Helper()
-	roots, intermediates := x509.NewCertPool(), x509.NewCertPool()
-	require.True(t, roots.AppendCertsFromPEM([]byte(mock.CAChain[1])), "invalid mock root")
-	require.True(t, intermediates.AppendCertsFromPEM([]byte(mock.CAChain[0])), "invalid mock intermediate")
-	_, err := cert.Verify(x509.VerifyOptions{Roots: roots, Intermediates: intermediates, DNSName: "service.example.com"})
-	require.NoError(t, err)
 }

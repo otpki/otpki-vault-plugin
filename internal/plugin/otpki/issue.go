@@ -26,7 +26,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// IssueRequest selects existing OT PKI profiles and the certificate identity.
 type IssueRequest struct {
 	KeyConfig
 	CertificateAuthorityID string
@@ -43,7 +42,6 @@ type IssueRequest struct {
 	NotAfter               time.Time
 }
 
-// IssuedCertificate contains PEM material returned once to the caller.
 type IssuedCertificate struct {
 	Certificate  string
 	PrivateKey   string
@@ -52,7 +50,6 @@ type IssuedCertificate struct {
 	Expiration   int64
 }
 
-// Issue generates a key locally using the role settings and enrolls through OT PKI.
 func (c *Client) Issue(ctx context.Context, req IssueRequest) (*IssuedCertificate, error) {
 	key, err := req.generate()
 	if err != nil {
@@ -84,7 +81,6 @@ func (c *Client) Issue(ctx context.Context, req IssueRequest) (*IssuedCertificat
 	return issued, nil
 }
 
-// Sign enrolls a caller-provided CSR without generating or receiving its private key.
 func (c *Client) Sign(ctx context.Context, req IssueRequest, csr *x509.CertificateRequest) (*IssuedCertificate, error) {
 	return c.enroll(ctx, req, csr.Raw)
 }

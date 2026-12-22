@@ -17,7 +17,6 @@ import (
 	"github.com/otpki/otpki-vault/internal/plugin/otpki"
 )
 
-// ParseFields validates the issuance request fields.
 func ParseFields(data *framework.FieldData) (otpki.IssueRequest, ResponseOptions, error) {
 	var req otpki.IssueRequest
 	var options ResponseOptions

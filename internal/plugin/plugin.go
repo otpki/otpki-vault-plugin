@@ -8,7 +8,6 @@ import (
 	"github.com/otpki/otpki-vault/internal/plugin/otpki"
 )
 
-// Factory constructs a separate secrets backend for each Vault mount.
 func Factory(ctx context.Context, c *logical.BackendConfig) (logical.Backend, error) {
 	b := newBackend()
 	if err := b.Setup(ctx, c); err != nil {
@@ -25,7 +24,6 @@ type backend struct {
 	}
 }
 
-// newBackend constructs the OT PKI secrets engine. Setup is performed by Factory.
 func newBackend() *backend {
 	b := &backend{clients: &otpki.Cache{}}
 	b.Backend = &framework.Backend{
