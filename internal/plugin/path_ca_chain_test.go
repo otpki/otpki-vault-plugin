@@ -18,7 +18,7 @@ func TestPathCAChain(t *testing.T) {
 	}{
 		{name: "minimal", chain: []string{"issuing-ca"}},
 		{name: "complex", chain: []string{"issuing-ca", "intermediate-ca", "root-ca"}},
-		{name: "bad request", wantError: "configure OT PKI"},
+		{name: "bad request", wantError: "configure OTPKI"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, storage, client := testBackend(t)

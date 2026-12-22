@@ -28,7 +28,7 @@ func newBackend() *backend {
 	b := &backend{clients: &otpki.Cache{}}
 	b.Backend = &framework.Backend{
 		BackendType:  logical.TypeLogical,
-		Help:         "Issue X.509 certificates and fetch the CA chain from OT PKI.",
+		Help:         "Issue X.509 certificates and fetch the CA chain from OTPKI.",
 		PathsSpecial: &logical.Paths{SealWrapStorage: []string{"config"}},
 		Clean: func(context.Context) {
 			b.clients.Close()

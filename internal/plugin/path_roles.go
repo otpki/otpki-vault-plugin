@@ -33,11 +33,11 @@ func (b *backend) listRoles(ctx context.Context, req *logical.Request, _ *framew
 func (b *backend) pathRole() *framework.Path {
 	return &framework.Path{
 		Pattern:      "roles/" + framework.GenericNameRegex("name"),
-		HelpSynopsis: "Configure OT PKI profiles and key settings for issuance and signing.",
+		HelpSynopsis: "Configure OTPKI profiles and key settings for issuance and signing.",
 		Fields: map[string]*framework.FieldSchema{
 			"name":                   {Type: framework.TypeString, Description: "Role name."},
-			"end_entity_profile_id":  {Type: framework.TypeString, Required: true, Description: "OT PKI end entity profile UUID."},
-			"certificate_profile_id": {Type: framework.TypeString, Required: true, Description: "OT PKI certificate profile UUID."},
+			"end_entity_profile_id":  {Type: framework.TypeString, Required: true, Description: "OTPKI end entity profile UUID."},
+			"certificate_profile_id": {Type: framework.TypeString, Required: true, Description: "OTPKI certificate profile UUID."},
 			"key_type":               {Type: framework.TypeString, Default: "rsa", Description: "Generated or CSR key type: rsa, ec, ed25519, ml-dsa, or any (signing only)."},
 			"key_bits":               {Type: framework.TypeInt, Description: "Generated key size or minimum CSR key size: RSA bits (default 2048) or EC curve size (default 256); ignored for ed25519, ml-dsa, and any."},
 			"parameter_set":          {Type: framework.TypeString, Description: "ML-DSA parameter set: ml-dsa-44 (default), ml-dsa-65, or ml-dsa-87."},

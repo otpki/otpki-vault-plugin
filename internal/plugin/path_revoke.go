@@ -13,7 +13,7 @@ import (
 )
 
 func (b *backend) pathRevoke() *framework.Path {
-	return &framework.Path{Pattern: "revoke$", HelpSynopsis: "Submit certificate revocation to OT PKI by hexadecimal serial number.", Fields: map[string]*framework.FieldSchema{
+	return &framework.Path{Pattern: "revoke$", HelpSynopsis: "Submit certificate revocation to OTPKI by hexadecimal serial number.", Fields: map[string]*framework.FieldSchema{
 		"serial_number":     {Type: framework.TypeString, Required: true, Description: "Hexadecimal certificate serial number, optionally colon or hyphen separated."},
 		"revocation_reason": {Type: framework.TypeInt, Default: 0, Description: "RFC 5280 revocation reason code: 0-6 or 8-10; defaults to 0 (unspecified)."},
 	}, Operations: map[logical.Operation]framework.OperationHandler{logical.UpdateOperation: &framework.PathOperation{Callback: b.revokeCertificate}}}
@@ -41,7 +41,7 @@ func (b *backend) revokeCertificate(ctx context.Context, req *logical.Request, d
 		return nil, err
 	}
 	if cfg == nil {
-		return logical.ErrorResponse("configure OT PKI at config before revoking a certificate"), nil
+		return logical.ErrorResponse("configure OTPKI at config before revoking a certificate"), nil
 	}
 	client, err := b.clients.Get(ctx, *cfg)
 	if err != nil {

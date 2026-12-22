@@ -22,7 +22,7 @@ func (b *backend) pathSign() *framework.Path {
 		Fields: map[string]*framework.FieldSchema{
 			"name": {Type: framework.TypeString, Description: "Signing role name."},
 			"csr":  {Type: framework.TypeString, Required: true, Description: "PEM-encoded PKCS#10 certificate signing request."},
-			"ttl":  {Type: framework.TypeString, Description: "Optional validity duration, for example 24h; defaults to the OT PKI profile."},
+			"ttl":  {Type: framework.TypeString, Description: "Optional validity duration, for example 24h; defaults to the OTPKI profile."},
 		},
 		Operations: map[logical.Operation]framework.OperationHandler{
 			logical.UpdateOperation: &framework.PathOperation{Callback: b.signCertificate},
@@ -40,7 +40,7 @@ func (b *backend) signCertificate(ctx context.Context, req *logical.Request, dat
 		return nil, err
 	}
 	if cfg == nil {
-		return logical.ErrorResponse("configure OT PKI at config before signing a certificate"), nil
+		return logical.ErrorResponse("configure OTPKI at config before signing a certificate"), nil
 	}
 	name, _ := data.Get("name").(string)
 	role, err := store.LoadRole(ctx, req.Storage, name)

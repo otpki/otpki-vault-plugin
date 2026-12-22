@@ -52,7 +52,7 @@ func (b *backend) issueCertificate(ctx context.Context, req *logical.Request, da
 		return nil, err
 	}
 	if cfg == nil {
-		return logical.ErrorResponse("configure OT PKI at config before issuing a certificate"), nil
+		return logical.ErrorResponse("configure OTPKI at config before issuing a certificate"), nil
 	}
 	name, _ := data.Get("name").(string)
 	role, err := store.LoadRole(ctx, req.Storage, name)

@@ -13,13 +13,13 @@ import (
 func (b *backend) pathConfig() *framework.Path {
 	return &framework.Path{
 		Pattern:      "config$",
-		HelpSynopsis: "Configure the OT PKI connection and issuing CA.",
+		HelpSynopsis: "Configure the OTPKI connection and issuing CA.",
 		Fields: map[string]*framework.FieldSchema{
-			"endpoint":                 {Type: framework.TypeString, Description: "OT PKI HTTPS base URL."},
+			"endpoint":                 {Type: framework.TypeString, Description: "OTPKI HTTPS base URL."},
 			"token_url":                {Type: framework.TypeString, Description: "OAuth2 client credentials token URL."},
 			"client_id":                {Type: framework.TypeString, Description: "OAuth2 client ID."},
 			"client_secret":            {Type: framework.TypeString, Description: "OAuth2 client secret."},
-			"certificate_authority_id": {Type: framework.TypeString, Description: "UUID of the OT PKI CA."},
+			"certificate_authority_id": {Type: framework.TypeString, Description: "UUID of the OTPKI CA."},
 			"tls_skip_verify":          {Type: framework.TypeBool, Description: "Disable TLS certificate verification for local development only."},
 		},
 		Operations: map[logical.Operation]framework.OperationHandler{

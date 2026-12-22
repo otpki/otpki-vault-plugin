@@ -27,7 +27,7 @@ func (b *backend) readCAChain(ctx context.Context, req *logical.Request, _ *fram
 		return nil, err
 	}
 	if cfg == nil {
-		return logical.ErrorResponse("configure OT PKI at config before reading the CA chain"), nil
+		return logical.ErrorResponse("configure OTPKI at config before reading the CA chain"), nil
 	}
 	client, err := b.clients.Get(ctx, *cfg)
 	if err != nil {

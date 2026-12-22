@@ -12,11 +12,11 @@ import (
 func (c *Client) FetchCAChain(ctx context.Context, caID string) ([]string, error) {
 	resp, err := c.certificateAuthorities.GetCertificateAuthority(ctx, &cav1.GetCertificateAuthorityRequest{Id: caID})
 	if err != nil {
-		return nil, fmt.Errorf("fetch OT PKI CA: %w", err)
+		return nil, fmt.Errorf("fetch OTPKI CA: %w", err)
 	}
 	artifacts := resp.GetCertificateAuthority().GetCertificateChain()
 	if len(artifacts) == 0 {
-		return nil, fmt.Errorf("OT PKI CA has no certificate chain")
+		return nil, fmt.Errorf("OTPKI CA has no certificate chain")
 	}
 	chain := make([]string, 0, len(artifacts))
 	for _, artifact := range artifacts {
@@ -24,7 +24,7 @@ func (c *Client) FetchCAChain(ctx context.Context, caID string) ([]string, error
 			return nil, fmt.Errorf("unsupported CA certificate format %q; expected x509-der", artifact.GetFormat())
 		}
 		if _, err := x509.ParseCertificate(artifact.GetData()); err != nil {
-			return nil, fmt.Errorf("parse OT PKI CA certificate: %w", err)
+			return nil, fmt.Errorf("parse OTPKI CA certificate: %w", err)
 		}
 		chain = append(chain, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: artifact.GetData()})))
 	}

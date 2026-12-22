@@ -99,7 +99,7 @@ type tokenSource struct {
 func (s tokenSource) Token() (*oauth2.Token, error) {
 	token, err := s.source.Token()
 	if err != nil {
-		return nil, fmt.Errorf("OT PKI authentication failed; check OAuth credentials and token_url")
+		return nil, fmt.Errorf("OTPKI authentication failed; check OAuth credentials and token_url")
 	}
 	return token, nil
 }

@@ -20,7 +20,7 @@ import (
 
 func TestPathSign(t *testing.T) {
 	issued, key := certificateMaterial(t)
-	pending := errors.New("OT PKI did not issue a certificate (request_id=\"pending-1\"); use profiles that allow immediate issuance")
+	pending := errors.New("OTPKI did not issue a certificate (request_id=\"pending-1\"); use profiles that allow immediate issuance")
 	for _, tc := range []struct {
 		name        string
 		template    x509.CertificateRequest

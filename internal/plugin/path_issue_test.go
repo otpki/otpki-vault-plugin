@@ -23,7 +23,7 @@ func TestPathIssue(t *testing.T) {
 	ecKeyDER, err := x509.MarshalECPrivateKey(key)
 	require.NoError(t, err)
 	ecKeyPEM := string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: ecKeyDER}))
-	pending := errors.New("OT PKI did not issue a certificate (request_id=\"pending-1\"); use profiles that allow immediate issuance")
+	pending := errors.New("OTPKI did not issue a certificate (request_id=\"pending-1\"); use profiles that allow immediate issuance")
 	minimalRequest := issueRequest()
 	minimalRequest.OtherSANs = map[string][]string{}
 	for _, tc := range []struct {

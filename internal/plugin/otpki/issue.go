@@ -121,12 +121,12 @@ func (c *Client) enroll(ctx context.Context, req IssueRequest, csr []byte) (*Iss
 		Enrollment: &enrollmentv1.EnrollmentRequest{Request: &cav1.CertificateAuthorityArtifact{Format: "pkcs10-der", Data: csr}},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("enroll OT PKI certificate: %w", err)
+		return nil, fmt.Errorf("enroll OTPKI certificate: %w", err)
 	}
 	enrollment := resp.GetEnrollment()
 	artifacts := enrollment.GetCertificate().GetCertificateChain()
 	if len(artifacts) == 0 {
-		return nil, fmt.Errorf("OT PKI did not issue a certificate (request_id=%q); use profiles that allow immediate issuance", enrollment.GetRequestId())
+		return nil, fmt.Errorf("OTPKI did not issue a certificate (request_id=%q); use profiles that allow immediate issuance", enrollment.GetRequestId())
 	}
 	chain := make([]string, 0, len(artifacts))
 	for _, artifact := range artifacts {

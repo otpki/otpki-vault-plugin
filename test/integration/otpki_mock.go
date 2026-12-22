@@ -62,8 +62,8 @@ func NewOTPKIMock(tb testing.TB) *OTPKIMock {
 		ClientID: "vault", ClientSecret: uuid.NewString(), token: uuid.NewString(),
 		CAID: uuid.NewString(), EndEntityProfileID: uuid.NewString(), CertificateProfileID: uuid.NewString(),
 	}
-	root, rootKey := mockCA(tb, "Mock OT PKI Root", nil, nil)
-	m.issuer, m.issuerKey = mockCA(tb, "Mock OT PKI Intermediate", root, rootKey)
+	root, rootKey := mockCA(tb, "Mock OTPKI Root", nil, nil)
+	m.issuer, m.issuerKey = mockCA(tb, "Mock OTPKI Intermediate", root, rootKey)
 	for _, cert := range []*x509.Certificate{m.issuer, root} {
 		m.chain = append(m.chain, &cav1.CertificateAuthorityArtifact{Format: "x509-der", Data: cert.Raw})
 		m.CAChain = append(m.CAChain, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})))

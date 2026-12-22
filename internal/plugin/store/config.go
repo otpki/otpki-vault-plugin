@@ -15,7 +15,7 @@ func LoadConfig(ctx context.Context, storage logical.Storage) (*otpki.Config, er
 	}
 	var cfg otpki.Config
 	if err := entry.DecodeJSON(&cfg); err != nil {
-		return nil, fmt.Errorf("decode OT PKI configuration: %w", err)
+		return nil, fmt.Errorf("decode OTPKI configuration: %w", err)
 	}
 	return &cfg, nil
 }

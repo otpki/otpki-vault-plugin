@@ -74,7 +74,7 @@ tidy:
 test:
     go test -timeout 5m ./...
 
-# Run the compiled plugin in a disposable local Vault with the mock OT PKI API.
+# Run the compiled plugin in a disposable local Vault with the mock OTPKI API.
 test-integration:
     OTPKI_VAULT_INTEGRATION=1 go test -race -count=1 -timeout 5m ./test/integration
 
