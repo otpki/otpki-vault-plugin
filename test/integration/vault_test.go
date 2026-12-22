@@ -72,7 +72,7 @@ func TestVaultPlugin(t *testing.T) {
 	t.Run("sign", sign)
 	t.Run("revoke", func(t *testing.T) {
 		issued := responseData(t, v.request(t, "POST", "otpki/issue/service", issue, 200))
-		raw := v.request(t, "POST", "otpki/revoke", map[string]any{"serial_number": issued["serial_number"]}, 200)
+		raw := v.request(t, "POST", "otpki/revoke", map[string]any{"serial_number": issued["serial_number"], "revocation_reason": 1}, 200)
 		data := responseData(t, raw)
 		assert.Equal(t, "pending", data["state"], "expected pending revocation state")
 		for _, field := range []string{"revocation_time", "revocation_time_rfc3339"} {
@@ -88,7 +88,7 @@ func TestVaultPlugin(t *testing.T) {
 		requests := mock.Revocations()
 		if assert.Len(t, requests, 1) {
 			assert.Len(t, requests[0].GetCertificateIds(), 1)
-			assert.Equal(t, "0", requests[0].GetRevocationReasonCode())
+			assert.Equal(t, "1", requests[0].GetRevocationReasonCode())
 		}
 		for _, serial := range []string{"", "0", "xyz", "+01"} {
 			v.request(t, "POST", "otpki/revoke", map[string]any{"serial_number": serial}, 400)

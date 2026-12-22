@@ -27,7 +27,7 @@ func TestPathRevoke(t *testing.T) {
 				return
 			}
 			request(t, b, storage, logical.UpdateOperation, "config", configData())
-			client.EXPECT().Revoke(gomock.Any(), testCAID, tc.serialBytes).Return(tc.jobs, nil)
+			client.EXPECT().Revoke(gomock.Any(), testCAID, tc.serialBytes, 0).Return(tc.jobs, nil)
 			resp := request(t, b, storage, logical.UpdateOperation, "revoke", map[string]any{"serial_number": tc.serial})
 			require.NotNil(t, resp)
 			assert.Equal(t, "pending", resp.Data["state"])
