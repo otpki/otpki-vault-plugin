@@ -10,6 +10,7 @@ registries:
 
 
 packages:
+  - name: hashicorp/vault@v2.2.2
   - name: golangci/golangci-lint@v2.16.0
   - name: uber-go/mock@v0.6.0
   - name: golang/vuln/govulncheck@v1.11.0

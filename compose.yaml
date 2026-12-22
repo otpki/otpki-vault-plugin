@@ -55,7 +55,7 @@ services:
       KC_DB_PASSWORD: otpki
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      KC_HOSTNAME: https://pki.localhost:8443/kc
+      KC_HOSTNAME: https://pki.localhost/kc
       KC_HTTP_RELATIVE_PATH: /kc
       KC_PROXY_HEADERS: xforwarded
       OTPKI_CLIENT_ID: ${OTPKI_CLIENT_ID}
@@ -75,6 +75,8 @@ services:
 
   otpki:
     image: ${OTPKI_IMAGE}
+    ports:
+      - "127.0.0.1:15580:15580"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -82,7 +84,7 @@ services:
         condition: service_healthy
     environment:
       OTPKI_BACKENDS_POSTGRES_URL: postgres://otpki:otpki@postgres:5432/otpki?sslmode=disable
-      OTPKI_AUTH_DEFAULT_PROVIDER_ISSUER_URL: https://pki.localhost:8443/kc/realms/otpki
+      OTPKI_AUTH_DEFAULT_PROVIDER_ISSUER_URL: https://pki.localhost/kc/realms/otpki
       OTPKI_AUTH_DEFAULT_PROVIDER_CLIENT_ID: ${OTPKI_CLIENT_ID}
       OTPKI_AUTH_DEFAULT_PROVIDER_CLIENT_SECRET: ${OTPKI_CLIENT_SECRET}
       OTPKI_CRYPTO_ENCRYPTION_PASSWORD: local-development-encryption-password
@@ -99,9 +101,9 @@ services:
     command:
       - --providers.docker
       - --providers.docker.exposedbydefault=false
-      - --entrypoints.https.address=:8443
+      - --entrypoints.https.address=:443
     ports:
-      - "127.0.0.1:8443:8443"
+      - "127.0.0.1:443:443"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:

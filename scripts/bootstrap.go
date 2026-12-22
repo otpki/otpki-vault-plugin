@@ -45,8 +45,8 @@ func run() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	c, err := helpers.NewClient(ctx, helpers.Config{
-		Endpoint:      env("OTPKI_ENDPOINT", "https://pki.localhost:8443"),
-		TokenURL:      env("OTPKI_TOKEN_URL", "https://pki.localhost:8443/kc/realms/otpki/protocol/openid-connect/token"),
+		Endpoint:      env("OTPKI_ENDPOINT", "https://pki.localhost"),
+		TokenURL:      env("OTPKI_TOKEN_URL", "https://pki.localhost/kc/realms/otpki/protocol/openid-connect/token"),
 		ClientID:      env("OTPKI_CLIENT_ID", "otpki-service"),
 		ClientSecret:  env("OTPKI_CLIENT_SECRET", "dev-service-secret-change-me"),
 		TLSSkipVerify: skipVerify,

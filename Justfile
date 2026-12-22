@@ -40,7 +40,8 @@ check: tools
     just regen
     just format-check
     just lint
-    just test-ci
+    just test
+    just test-integration
     just tidy
     @if [ -n "$(git status --porcelain)" ]; then \
         echo "Generation, tidy, or formatting left changes:"; \
@@ -70,11 +71,12 @@ lint-fix target="./...":
 tidy:
     go mod tidy
 
-test-ci:
-    go test -short -timeout 2m ./...
-
 test:
-    go test -timeout 10m ./...
+    go test -timeout 5m ./...
+
+# Run the compiled plugin in a disposable local Vault with the mock OT PKI API.
+test-integration:
+    OTPKI_VAULT_INTEGRATION=1 go test -race -count=1 -timeout 5m ./test/integration
 
 build: build-go
 
@@ -100,9 +102,6 @@ gen-proto:
     buf generate --template buf.gen.public.yaml && \
     buf generate --template buf.gen.x509.yaml
 
-# Run the compiled plugin in a disposable local Vault with the mock OT PKI API.
-test-integration:
-    OTPKI_VAULT_INTEGRATION=1 go test -race -count=1 -timeout 5m ./test/integration
 
 gen-mocks:
     mockgen -destination=internal/plugin/mocks/client.go -package=mocks -mock_names=API=MockClient -source=internal/plugin/otpki/api.go

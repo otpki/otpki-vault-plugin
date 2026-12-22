@@ -43,7 +43,10 @@ func (b *backend) revokeCertificate(ctx context.Context, req *logical.Request, d
 	if err != nil {
 		return nil, err
 	}
-	resp := &logical.Response{Data: map[string]any{"state": "pending", "work_item_ids": jobs}}
-	resp.AddWarning("Revocation is pending approval on OTPKI")
+	resp := &logical.Response{Data: map[string]any{"state": "revoked", "work_item_ids": jobs}}
+	if len(jobs) > 0 {
+		resp.Data["state"] = "pending"
+		resp.AddWarning("Revocation is pending approval on OTPKI")
+	}
 	return resp, nil
 }

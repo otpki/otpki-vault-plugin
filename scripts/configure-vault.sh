@@ -30,8 +30,8 @@ fi
 
 export VAULT_ADDR="${VAULT_ADDR-http://127.0.0.1:18200}"
 export VAULT_TOKEN="${VAULT_TOKEN-root}"
-export OTPKI_ENDPOINT="${OTPKI_ENDPOINT-https://pki.localhost:8443}"
-export OTPKI_TOKEN_URL="${OTPKI_TOKEN_URL-https://pki.localhost:8443/kc/realms/otpki/protocol/openid-connect/token}"
+export OTPKI_ENDPOINT="${OTPKI_ENDPOINT-https://pki.localhost}"
+export OTPKI_TOKEN_URL="${OTPKI_TOKEN_URL-https://pki.localhost/kc/realms/otpki/protocol/openid-connect/token}"
 export OTPKI_CLIENT_ID="${OTPKI_CLIENT_ID-otpki-service}"
 export OTPKI_CLIENT_SECRET="${OTPKI_CLIENT_SECRET-dev-service-secret-change-me}"
 

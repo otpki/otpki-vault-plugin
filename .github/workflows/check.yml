@@ -1,0 +1,58 @@
+name: Check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Lint, build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          persist-credentials: false
+
+      - name: Setup CI
+        uses: otpki/.github/.github/actions/setup-ci@84329ddad7cb3255202764f135efc7b937b96fb6
+        with:
+          init-submodules: 'true'
+          tools-command: just tools
+
+      - name: Generate sources and mocks
+        run: just regen
+
+      - name: Check formatting
+        run: just format-check
+
+      - name: Run linters
+        run: just lint
+
+      - name: Build plugin
+        run: just build
+
+      - name: Run unit tests
+        run: just test
+
+      - name: Run Vault integration tests
+        run: just test-integration
+
+      - name: Tidy modules
+        run: just tidy
+
+      - name: Check repository is clean
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain)"

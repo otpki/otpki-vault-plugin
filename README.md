@@ -15,8 +15,9 @@ Now featuring support for:
 
 - go 1.27
 - [just](https://github.com/casey/just)
-- vault
 - docker
+
+_Vault will be installed via `just tools`_
 
 ### Setup
 
@@ -34,6 +35,9 @@ Generate go source from protos:
 ## Test
 
 `just test`
+
+Or run all checks with:
+`just check`
 
 ## Build
 
@@ -57,5 +61,7 @@ just vault-test # Runs a series of vault commands to test issue/sign/revoke/cace
 just vault-down
 just down
 ```
+
+While otpki services are up it can be reached via traefik with `https://pki.localhost/`
 
 _Note: the env, compose, scripts, and dev/keycloak realm are all to facilitate local development in this repo and should not be used in production._

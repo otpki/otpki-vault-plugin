@@ -3,12 +3,13 @@ package otpki
 import (
 	"context"
 	"fmt"
+	"math/big"
 
 	certv1 "github.com/otpki/otpki-vault/gen/otpki/public/issuance/certificate/v1"
 )
 
 func (c *Client) Revoke(ctx context.Context, caID string, serial []byte) ([]string, error) {
-	found, err := c.certificates.GetCertificateBySerialNumber(ctx, &certv1.GetCertificateBySerialNumberRequest{SerialNumber: serial})
+	found, err := c.certificates.GetCertificateBySerialNumber(ctx, &certv1.GetCertificateBySerialNumberRequest{SerialNumber: []byte(new(big.Int).SetBytes(serial).String())})
 	if err != nil {
 		return nil, fmt.Errorf("find OT PKI certificate: %w", err)
 	}

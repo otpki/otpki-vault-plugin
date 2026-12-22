@@ -183,7 +183,7 @@ func (m *OTPKIMock) Enroll(_ context.Context, req *enrollerv1.EnrollRequest) (*e
 	}
 	chain := append([]*cav1.CertificateAuthorityArtifact{{Format: "x509-der", Data: der}}, m.chain...)
 	m.mu.Lock()
-	m.issued[string(serial.Bytes())] = &certv1.Certificate{Id: uuid.NewString(), CertificateChain: chain, IssuanceMetadata: &certv1.CertificateIssuanceMetadata{IssuedByCertificateAuthorityId: m.CAID}}
+	m.issued[serial.String()] = &certv1.Certificate{Id: uuid.NewString(), CertificateChain: chain, IssuanceMetadata: &certv1.CertificateIssuanceMetadata{IssuedByCertificateAuthorityId: m.CAID}}
 	m.mu.Unlock()
 	return &enrollerv1.EnrollResponse{Enrollment: &enrollmentv1.EnrollmentResponse{
 		Certificate: proto.CloneOf(&certv1.Certificate{CertificateChain: chain}),
