@@ -13,8 +13,9 @@ import (
 
 func (b *backend) pathCAChain() *framework.Path {
 	return &framework.Path{
-		Pattern:      "(cert/)?ca_chain$",
-		HelpSynopsis: "Read the configured CA certificate chain (CA first, root last).",
+		Pattern:         "(cert/)?ca_chain$",
+		HelpSynopsis:    "Read the configured CA certificate chain (CA first, root last).",
+		HelpDescription: "Both ca_chain and cert/ca_chain require a Vault token, unlike the unauthenticated endpoints in Vault's built-in PKI secrets engine.",
 		Operations: map[logical.Operation]framework.OperationHandler{
 			logical.ReadOperation: &framework.PathOperation{Callback: b.readCAChain},
 		},

@@ -40,7 +40,7 @@ func (b *backend) pathRole() *framework.Path {
 			"certificate_profile_id": {Type: framework.TypeString, Required: true, Description: "OTPKI certificate profile UUID."},
 			"key_type":               {Type: framework.TypeString, Default: "rsa", Description: "Generated or CSR key type: rsa, ec, ed25519, ml-dsa, or any (signing only)."},
 			"key_bits":               {Type: framework.TypeInt, Description: "Generated key size or minimum CSR key size: RSA bits (default 2048) or EC curve size (default 256); ignored for ed25519, ml-dsa, and any."},
-			"parameter_set":          {Type: framework.TypeString, Description: "ML-DSA parameter set: ml-dsa-44 (default), ml-dsa-65, or ml-dsa-87."},
+			"parameter_set":          {Type: framework.TypeString, Description: "ML-DSA parameter set: ml-dsa-44 (default), ml-dsa-65, or ml-dsa-87; ignored for other key types."},
 		},
 		Operations: map[logical.Operation]framework.OperationHandler{
 			logical.UpdateOperation: &framework.PathOperation{Callback: b.writeRole},
@@ -67,7 +67,7 @@ func (b *backend) writeRole(ctx context.Context, req *logical.Request, data *fra
 	keyType, _ := data.Get("key_type").(string)
 	keyBits, _ := data.Get("key_bits").(int)
 	parameterSet, _ := data.Get("parameter_set").(string)
-	keys := otpki.KeyConfig{KeyType: keyType, KeyBits: keyBits, ParameterSet: parameterSet}
+	keys := (otpki.KeyConfig{KeyType: keyType, KeyBits: keyBits, ParameterSet: parameterSet}).Normalize()
 	if err := keys.Validate(); err != nil {
 		return logical.ErrorResponse("%s", err), nil
 	}

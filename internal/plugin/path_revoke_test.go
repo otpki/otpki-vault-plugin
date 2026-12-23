@@ -19,6 +19,7 @@ func TestPathRevoke(t *testing.T) {
 		{name: "minimal pending", serial: "2a", serialBytes: []byte{0x2a}, jobs: []string{"job-1"}},
 		{name: "complex", serial: " 01:23-ab:cd ", serialBytes: []byte{0x01, 0x23, 0xab, 0xcd}, jobs: []string{"job-1", "job-2"}},
 		{name: "bad request", serial: "invalid", wantError: "serial_number"},
+		{name: "negative serial", serial: " -2a ", wantError: "serial_number"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, storage, client := testBackend(t)

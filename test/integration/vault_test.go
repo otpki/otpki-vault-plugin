@@ -1,12 +1,17 @@
 package integration_test
 
 import (
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/json"
 	"encoding/pem"
 	"os"
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/vault/sdk/helper/certutil"
 	"github.com/otpki/otpki-vault/test/integration"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -90,7 +95,7 @@ func TestVaultPlugin(t *testing.T) {
 			assert.Len(t, requests[0].GetCertificateIds(), 1)
 			assert.Equal(t, "1", requests[0].GetRevocationReasonCode())
 		}
-		for _, serial := range []string{"", "0", "xyz", "+01"} {
+		for _, serial := range []string{"", "0", "xyz", "+01", "-01"} {
 			v.request(t, "POST", "otpki/revoke", map[string]any{"serial_number": serial}, 400)
 		}
 		v.request(t, "POST", "otpki/revoke", map[string]any{"serial_number": "01"}, 500)
@@ -106,6 +111,15 @@ func TestVaultPlugin(t *testing.T) {
 	t.Run("invalid_requests", func(t *testing.T) {
 		before := len(mock.Enrollments())
 		v.request(t, "POST", "otpki/sign/service", map[string]any{"csr": "invalid"}, 400)
+		key, _ := certificateRequest(t)
+		sans, err := asn1.Marshal([]asn1.RawValue{{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true}})
+		require.NoError(t, err)
+		der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+			ExtraExtensions: []pkix.Extension{{Id: certutil.OidExtensionSubjectAltName, Value: sans}},
+		}, key)
+		require.NoError(t, err)
+		malformed := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der}))
+		v.request(t, "POST", "otpki/sign/service", map[string]any{"csr": malformed}, 400)
 		v.request(t, "POST", "otpki/issue/missing", issue, 400)
 		v.request(t, "POST", "otpki/issue/service", map[string]any{"common_name": "service.example.com", "ttl": "-1h"}, 400)
 		assert.Len(t, mock.Enrollments(), before, "invalid request reached enrollment")

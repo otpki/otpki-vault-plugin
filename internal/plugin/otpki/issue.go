@@ -3,6 +3,7 @@ package otpki
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -26,25 +27,29 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-type IssueRequest struct {
-	KeyConfig
+type EnrollmentOptions struct {
 	CertificateAuthorityID string
 	EndEntityProfileID     string
 	CertificateProfileID   string
-	CommonName             string
-	Subject                pkix.Name
-	DNSNames               []string
-	EmailAddresses         []string
-	IPAddresses            []net.IP
-	URIs                   []*url.URL
-	OtherSANs              map[string][]string
 	TTL                    time.Duration
 	NotAfter               time.Time
 }
 
+type IssueRequest struct {
+	EnrollmentOptions
+	KeyConfig
+	CommonName     string
+	Subject        pkix.Name
+	DNSNames       []string
+	EmailAddresses []string
+	IPAddresses    []net.IP
+	URIs           []*url.URL
+	OtherSANs      map[string][]string
+}
+
 type IssuedCertificate struct {
 	Certificate  string
-	PrivateKey   string
+	PrivateKey   crypto.Signer
 	CAChain      []string
 	SerialNumber string
 	Expiration   int64
@@ -68,45 +73,33 @@ func (c *Client) Issue(ctx context.Context, req IssueRequest) (*IssuedCertificat
 	if err != nil {
 		return nil, err
 	}
-	issued, err := c.enroll(ctx, req, csr)
+	request, err := x509.ParseCertificateRequest(csr)
 	if err != nil {
 		return nil, err
 	}
-	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
+	issued, err := c.enroll(ctx, req.EnrollmentOptions, request)
 	if err != nil {
 		return nil, err
 	}
-	privateKey := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}))
-	issued.PrivateKey = privateKey
+	issued.PrivateKey = key
 	return issued, nil
 }
 
-func (c *Client) Sign(ctx context.Context, req IssueRequest, csr *x509.CertificateRequest) (*IssuedCertificate, error) {
-	return c.enroll(ctx, req, csr.Raw)
+func (c *Client) Sign(ctx context.Context, req EnrollmentOptions, csr *x509.CertificateRequest) (*IssuedCertificate, error) {
+	return c.enroll(ctx, req, csr)
 }
 
-func (c *Client) enroll(ctx context.Context, req IssueRequest, csr []byte) (*IssuedCertificate, error) {
-	request, err := x509.ParseCertificateRequest(csr)
+func (c *Client) enroll(ctx context.Context, req EnrollmentOptions, csr *x509.CertificateRequest) (*IssuedCertificate, error) {
+	config, err := csrIdentity(csr)
 	if err != nil {
-		return nil, fmt.Errorf("parse CSR: %w", err)
-	}
-	config := csrIdentity(request)
-	for oid, values := range req.OtherSANs {
-		for _, value := range values {
-			attr := &x509v1.SANAttribute{AttributeType: x509v1.SANAttrType_SAN_ATTR_TYPE_OID, Oid: oid, AttributeValue: value}
-			if oid == oids.OidMSUserPrincipalName.String() {
-				attr.AttributeType = x509v1.SANAttrType_SAN_ATTR_TYPE_MS_UPN
-				attr.Oid = ""
-			}
-			config.SubjectAlternativeNameAttributes = append(config.SubjectAlternativeNameAttributes, attr)
-		}
+		return nil, &RequestError{Err: err}
 	}
 	providerConfig, err := anypb.New(config)
 	if err != nil {
-		return nil, err
+		return nil, &RequestError{Err: err}
 	}
 	entity := &eev1.EndEntity{
-		LoginId: "vault-" + uuid.NewString(), DisplayName: req.CommonName,
+		LoginId: "vault-" + uuid.NewString(), DisplayName: csr.Subject.CommonName,
 		EndEntityProfileId: req.EndEntityProfileID, CertificateProfileId: req.CertificateProfileID,
 		CertificateAuthorityId: req.CertificateAuthorityID, ProviderId: "x509", ProviderConfig: providerConfig,
 	}
@@ -118,7 +111,7 @@ func (c *Client) enroll(ctx context.Context, req IssueRequest, csr []byte) (*Iss
 	}
 	resp, err := c.enroller.Enroll(ctx, &enrollerv1.EnrollRequest{
 		EndEntity:  entity,
-		Enrollment: &enrollmentv1.EnrollmentRequest{Request: &cav1.CertificateAuthorityArtifact{Format: "pkcs10-der", Data: csr}},
+		Enrollment: &enrollmentv1.EnrollmentRequest{Request: &cav1.CertificateAuthorityArtifact{Format: "pkcs10-der", Data: csr.Raw}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("enroll OTPKI certificate: %w", err)
@@ -142,7 +135,7 @@ func (c *Client) enroll(ctx context.Context, req IssueRequest, csr []byte) (*Iss
 	if err != nil {
 		return nil, err
 	}
-	if !bytes.Equal(cert.RawSubjectPublicKeyInfo, request.RawSubjectPublicKeyInfo) {
+	if !bytes.Equal(cert.RawSubjectPublicKeyInfo, csr.RawSubjectPublicKeyInfo) {
 		return nil, fmt.Errorf("issued certificate public key does not match CSR")
 	}
 	return &IssuedCertificate{
@@ -151,7 +144,11 @@ func (c *Client) enroll(ctx context.Context, req IssueRequest, csr []byte) (*Iss
 	}, nil
 }
 
-func csrIdentity(csr *x509.CertificateRequest) *providerx509.EndEntityConfig {
+func csrIdentity(csr *x509.CertificateRequest) (*providerx509.EndEntityConfig, error) {
+	otherSANs, err := certutil.GetOtherSANsFromX509Extensions(csr.Extensions)
+	if err != nil {
+		return nil, fmt.Errorf("parse CSR other SANs: %w", err)
+	}
 	config := &providerx509.EndEntityConfig{}
 	for _, name := range csr.Subject.Names {
 		value, ok := name.Value.(string)
@@ -200,5 +197,13 @@ func csrIdentity(csr *x509.CertificateRequest) *providerx509.EndEntityConfig {
 	for _, uri := range csr.URIs {
 		config.SubjectAlternativeNameAttributes = append(config.SubjectAlternativeNameAttributes, &x509v1.SANAttribute{AttributeType: x509v1.SANAttrType_SAN_ATTR_TYPE_URI, AttributeValue: uri.String()})
 	}
-	return config
+	for _, other := range otherSANs {
+		attr := &x509v1.SANAttribute{AttributeType: x509v1.SANAttrType_SAN_ATTR_TYPE_OID, Oid: other.Oid, AttributeValue: other.Value}
+		if other.Oid == oids.OidMSUserPrincipalName.String() {
+			attr.AttributeType = x509v1.SANAttrType_SAN_ATTR_TYPE_MS_UPN
+			attr.Oid = ""
+		}
+		config.SubjectAlternativeNameAttributes = append(config.SubjectAlternativeNameAttributes, attr)
+	}
+	return config, nil
 }

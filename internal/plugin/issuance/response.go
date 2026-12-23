@@ -2,8 +2,6 @@ package issuance
 
 import (
 	"bytes"
-	"crypto/ecdsa"
-	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
@@ -14,30 +12,19 @@ import (
 )
 
 type ResponseOptions struct {
-	Format           string
-	PrivateKeyFormat string
-	RemoveRoots      bool
+	Format            string
+	PrivateKeyFormat  string
+	RemoveRoots       bool
+	IncludePrivateKey bool
 }
 
-func FormatResponse(issued *otpki.IssuedCertificate, keyType string, options ResponseOptions) (map[string]any, error) {
-	keyBlock, _ := pem.Decode([]byte(issued.PrivateKey))
-	if keyBlock == nil {
-		return nil, fmt.Errorf("invalid issued private key PEM")
-	}
-	if options.PrivateKeyFormat == "der" {
-		key, err := x509.ParsePKCS8PrivateKey(keyBlock.Bytes)
+func FormatResponse(issued *otpki.IssuedCertificate, options ResponseOptions) (map[string]any, error) {
+	var privateKey formattedPrivateKey
+	if options.IncludePrivateKey {
+		var err error
+		privateKey, err = formatPrivateKey(issued.PrivateKey, options)
 		if err != nil {
 			return nil, err
-		}
-		switch key := key.(type) {
-		case *rsa.PrivateKey:
-			keyBlock = &pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}
-		case *ecdsa.PrivateKey:
-			der, err := x509.MarshalECPrivateKey(key)
-			if err != nil {
-				return nil, err
-			}
-			keyBlock = &pem.Block{Type: "EC PRIVATE KEY", Bytes: der}
 		}
 	}
 	encode := func(value string) (string, error) {
@@ -53,10 +40,6 @@ func FormatResponse(issued *otpki.IssuedCertificate, keyType string, options Res
 	certificate, err := encode(issued.Certificate)
 	if err != nil {
 		return nil, err
-	}
-	privateKey := string(pem.EncodeToMemory(keyBlock))
-	if options.Format == "der" {
-		privateKey = base64.StdEncoding.EncodeToString(keyBlock.Bytes)
 	}
 	issuingCA := ""
 	chain := make([]string, 0, len(issued.CAChain))
@@ -86,11 +69,16 @@ func FormatResponse(issued *otpki.IssuedCertificate, keyType string, options Res
 		}
 	}
 	if options.Format == "pem_bundle" {
-		certificate = privateKey + issued.Certificate + bundle.String()
+		certificate = privateKey.Bundle + issued.Certificate + bundle.String()
 	}
-	return map[string]any{
-		"certificate": certificate, "private_key": privateKey, "private_key_type": keyType,
-		"issuing_ca": issuingCA, "ca_chain": chain,
+	result := map[string]any{
+		"certificate": certificate,
+		"issuing_ca":  issuingCA, "ca_chain": chain,
 		"serial_number": issued.SerialNumber, "expiration": issued.Expiration,
-	}, nil
+	}
+	if options.IncludePrivateKey {
+		result["private_key"] = privateKey.Value
+		result["private_key_type"] = privateKey.Type
+	}
+	return result, nil
 }

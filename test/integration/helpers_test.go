@@ -10,6 +10,7 @@ import (
 	"net"
 	"testing"
 
+	"github.com/hashicorp/vault/sdk/helper/certutil"
 	"github.com/hashicorp/vault/sdk/logical"
 	"github.com/otpki/otpki-vault/internal/plugin"
 	"github.com/otpki/otpki-vault/test/integration"
@@ -63,12 +64,17 @@ func certificateRequest(t *testing.T) (*ecdsa.PrivateKey, []byte) {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+	template := &x509.CertificateRequest{
 		Subject:        pkix.Name{CommonName: "service.example.com", Organization: []string{"Integration Test"}},
 		DNSNames:       []string{"service.example.com"},
 		IPAddresses:    []net.IP{net.ParseIP("192.0.2.1")},
 		EmailAddresses: []string{"test@example.com"},
-	}, key)
+	}
+	require.NoError(t, certutil.HandleOtherCSRSANs(template, map[string][]string{
+		"1.3.6.1.4.1.311.20.2.3": {"user@example.com"},
+		"1.2.3.4":                {"device-1", "device-2"},
+	}))
+	der, err := x509.CreateCertificateRequest(rand.Reader, template, key)
 	require.NoError(t, err)
 	return key, der
 }

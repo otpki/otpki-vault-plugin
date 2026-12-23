@@ -96,10 +96,8 @@ func certificateMaterial(t *testing.T) (*otpki.IssuedCertificate, *ecdsa.Private
 	leaf := &x509.Certificate{SerialNumber: big.NewInt(42), Subject: pkix.Name{CommonName: "service.example.com"}, NotBefore: root.NotBefore, NotAfter: root.NotAfter}
 	certDER, err := x509.CreateCertificate(rand.Reader, leaf, root, key.Public(), key)
 	require.NoError(t, err)
-	keyDER, err := x509.MarshalPKCS8PrivateKey(key)
-	require.NoError(t, err)
 	encode := func(kind string, der []byte) string {
 		return string(pem.EncodeToMemory(&pem.Block{Type: kind, Bytes: der}))
 	}
-	return &otpki.IssuedCertificate{Certificate: encode("CERTIFICATE", certDER), PrivateKey: encode("PRIVATE KEY", keyDER), CAChain: []string{encode("CERTIFICATE", caDER)}, SerialNumber: "2a", Expiration: leaf.NotAfter.Unix()}, key
+	return &otpki.IssuedCertificate{Certificate: encode("CERTIFICATE", certDER), PrivateKey: key, CAChain: []string{encode("CERTIFICATE", caDER)}, SerialNumber: "2a", Expiration: leaf.NotAfter.Unix()}, key
 }

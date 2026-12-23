@@ -44,6 +44,7 @@ type OTPKIMock struct {
 	CAID                 string
 	EndEntityProfileID   string
 	CertificateProfileID string
+	ProfileValidity      time.Duration
 	// CAChain is PEM encoded, intermediate first and root last.
 	CAChain []string
 
@@ -156,15 +157,24 @@ func (m *OTPKIMock) Enroll(_ context.Context, req *enrollerv1.EnrollRequest) (*e
 	if err := csr.CheckSignature(); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "invalid CSR signature")
 	}
-	ttl := time.Hour
+	now := time.Now()
+	notAfter := now.Add(time.Hour)
 	if offset := entity.GetValidityEndTimeOffset(); offset != nil {
 		if err := offset.CheckValid(); err != nil || offset.AsDuration() <= 0 {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid validity offset")
 		}
-		ttl = offset.AsDuration()
+		notAfter = now.Add(offset.AsDuration())
 	}
-	now := time.Now()
-	if ttl > m.issuer.NotAfter.Sub(now) {
+	if expiry := entity.GetValidityEndDate(); expiry != nil {
+		if err := expiry.CheckValid(); err != nil || !expiry.AsTime().After(now) || entity.GetValidityEndTimeOffset() != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, "invalid absolute expiry")
+		}
+		notAfter = expiry.AsTime()
+	}
+	if m.ProfileValidity > 0 {
+		notAfter = now.Add(m.ProfileValidity)
+	}
+	if notAfter.After(m.issuer.NotAfter) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "validity exceeds mock CA lifetime")
 	}
 	serial, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
@@ -174,7 +184,7 @@ func (m *OTPKIMock) Enroll(_ context.Context, req *enrollerv1.EnrollRequest) (*e
 	cert := &x509.Certificate{
 		SerialNumber: serial.Add(serial, big.NewInt(1)), RawSubject: csr.RawSubject,
 		DNSNames: csr.DNSNames, IPAddresses: csr.IPAddresses, EmailAddresses: csr.EmailAddresses, URIs: csr.URIs,
-		NotBefore: now.Add(-time.Minute), NotAfter: now.Add(ttl),
+		NotBefore: now.Add(-time.Minute), NotAfter: notAfter,
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
 	der, err := x509.CreateCertificate(rand.Reader, cert, m.issuer, csr.PublicKey, m.issuerKey)

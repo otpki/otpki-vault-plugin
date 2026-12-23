@@ -24,9 +24,13 @@ func (b *backend) revokeCertificate(ctx context.Context, req *logical.Request, d
 	if err != nil {
 		return logical.ErrorResponse("%s", err), nil
 	}
-	value = strings.NewReplacer(":", "", "-", "").Replace(strings.TrimSpace(value))
+	value = strings.TrimSpace(value)
+	if strings.HasPrefix(value, "+") || strings.HasPrefix(value, "-") {
+		return logical.ErrorResponse("serial_number must be a positive hexadecimal serial"), nil
+	}
+	value = strings.NewReplacer(":", "", "-", "").Replace(value)
 	serial, ok := new(big.Int).SetString(value, 16)
-	if !ok || serial.Sign() <= 0 || strings.HasPrefix(value, "+") {
+	if !ok || serial.Sign() <= 0 {
 		return logical.ErrorResponse("serial_number must be a positive hexadecimal serial"), nil
 	}
 	reason, err := fields.Get[int](data, "revocation_reason")

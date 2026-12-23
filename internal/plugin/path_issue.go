@@ -12,8 +12,9 @@ import (
 
 func (b *backend) pathIssue() *framework.Path {
 	return &framework.Path{
-		Pattern:      "issue/" + framework.GenericNameRegex("name"),
-		HelpSynopsis: "Issue a certificate using the selected role's profiles and key settings.",
+		Pattern:         "issue/" + framework.GenericNameRegex("name"),
+		HelpSynopsis:    "Issue a certificate using the selected role's profiles and key settings.",
+		HelpDescription: "OTPKI profiles are authoritative and may accept, change, or reject supplied certificate values, including not_after, ttl, subject, and SAN values. The response reflects the issued certificate's actual values. Use profiles that issue certificates immediately; avoid profiles that defer issuance, such as approval workflows. Deferred issuance is unsupported, and generated private keys are not retained for pending requests.",
 		Fields: map[string]*framework.FieldSchema{
 			"name":                    {Type: framework.TypeString, Description: "Issuance role name."},
 			"common_name":             {Type: framework.TypeString, Description: "Optional certificate subject common name; profile requirements still apply."},
@@ -31,7 +32,7 @@ func (b *backend) pathIssue() *framework.Path {
 			"postal_code":             {Type: framework.TypeCommaStringSlice, Description: "Subject postal code values."},
 			"serial_number":           {Type: framework.TypeString, Description: "Subject DN serial number, distinct from the certificate serial number."},
 			"ttl":                     {Type: framework.TypeString, Description: "Optional positive validity duration; mutually exclusive with not_after."},
-			"not_after":               {Type: framework.TypeString, Description: "Optional absolute expiry in RFC3339 format; mutually exclusive with ttl."},
+			"not_after":               {Type: framework.TypeString, Description: "Requested absolute expiry in RFC3339 format; mutually exclusive with ttl. OTPKI profile settings take precedence."},
 			"format":                  {Type: framework.TypeString, Default: "pem", Description: "Response format: pem, der (base64), or pem_bundle."},
 			"private_key_format":      {Type: framework.TypeString, Default: "pkcs8", Description: "Private key encoding: pkcs8 or der (algorithm-specific where supported)."},
 			"remove_roots_from_chain": {Type: framework.TypeBool, Description: "Remove self-signed root certificates from ca_chain."},
@@ -47,6 +48,7 @@ func (b *backend) issueCertificate(ctx context.Context, req *logical.Request, da
 	if err != nil {
 		return logical.ErrorResponse("%s", err), nil
 	}
+	options.IncludePrivateKey = true
 	cfg, err := store.LoadConfig(ctx, req.Storage)
 	if err != nil {
 		return nil, err
@@ -75,9 +77,9 @@ func (b *backend) issueCertificate(ctx context.Context, req *logical.Request, da
 	issue.CertificateProfileID = role.CertificateProfileID
 	issued, err := client.Issue(ctx, issue)
 	if err != nil {
-		return nil, err
+		return issuanceError(err)
 	}
-	result, err := issuance.FormatResponse(issued, role.KeyType, options)
+	result, err := issuance.FormatResponse(issued, options)
 	if err != nil {
 		return nil, err
 	}

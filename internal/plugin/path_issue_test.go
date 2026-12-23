@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/pem"
 	"errors"
 	"net"
@@ -23,6 +24,11 @@ func TestPathIssue(t *testing.T) {
 	ecKeyDER, err := x509.MarshalECPrivateKey(key)
 	require.NoError(t, err)
 	ecKeyPEM := string(pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: ecKeyDER}))
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	require.NoError(t, err)
+	pkcs8PEM := string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}))
+	certificateBlock, _ := pem.Decode([]byte(issued.Certificate))
+	caBlock, _ := pem.Decode([]byte(issued.CAChain[0]))
 	pending := errors.New("OTPKI did not issue a certificate (request_id=\"pending-1\"); use profiles that allow immediate issuance")
 	minimalRequest := issueRequest()
 	minimalRequest.OtherSANs = map[string][]string{}
@@ -42,8 +48,17 @@ func TestPathIssue(t *testing.T) {
 			data:            map[string]any{},
 			wantRequest:     minimalRequest,
 			wantCertificate: issued.Certificate,
-			wantPrivateKey:  issued.PrivateKey,
+			wantPrivateKey:  pkcs8PEM,
 			wantChain:       issued.CAChain,
+			result:          issued,
+		},
+		{
+			name:            "der with pkcs8 private key",
+			data:            map[string]any{"format": "der", "private_key_format": "pkcs8"},
+			wantRequest:     minimalRequest,
+			wantCertificate: base64.StdEncoding.EncodeToString(certificateBlock.Bytes),
+			wantPrivateKey:  pkcs8PEM,
+			wantChain:       []string{base64.StdEncoding.EncodeToString(caBlock.Bytes)},
 			result:          issued,
 		},
 		{

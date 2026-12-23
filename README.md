@@ -13,7 +13,7 @@ Now featuring support for:
 
 ## Install
 
-- go 1.27
+- go 1.27.5
 - [just](https://github.com/casey/just)
 - docker
 

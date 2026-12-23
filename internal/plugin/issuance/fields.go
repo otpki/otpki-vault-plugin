@@ -18,10 +18,13 @@ import (
 )
 
 func ParseFields(data *framework.FieldData) (otpki.IssueRequest, ResponseOptions, error) {
-	var req otpki.IssueRequest
-	var options ResponseOptions
+	enrollment, options, err := ParseCommonFields(data)
+	req := otpki.IssueRequest{EnrollmentOptions: enrollment}
+	if err != nil {
+		return req, options, err
+	}
 	stringsByName := make(map[string]string)
-	for _, name := range []string{"common_name", "serial_number", "ttl", "not_after", "format", "private_key_format"} {
+	for _, name := range []string{"common_name", "serial_number", "private_key_format"} {
 		value, err := fields.Get[string](data, name)
 		if err != nil {
 			return req, options, err
@@ -39,18 +42,9 @@ func ParseFields(data *framework.FieldData) (otpki.IssueRequest, ResponseOptions
 		}
 		*dest = value
 	}
-	options.Format = stringsByName["format"]
 	options.PrivateKeyFormat = stringsByName["private_key_format"]
-	if options.Format != "pem" && options.Format != "der" && options.Format != "pem_bundle" {
-		return req, options, fmt.Errorf("format must be pem, der, or pem_bundle")
-	}
 	if options.PrivateKeyFormat != "pkcs8" && options.PrivateKeyFormat != "der" {
 		return req, options, fmt.Errorf("private_key_format must be pkcs8 or der")
-	}
-	var err error
-	options.RemoveRoots, err = fields.Get[bool](data, "remove_roots_from_chain")
-	if err != nil {
-		return req, options, err
 	}
 	req.CommonName = strings.TrimSpace(stringsByName["common_name"])
 	req.Subject.SerialNumber = stringsByName["serial_number"]
@@ -105,6 +99,29 @@ func ParseFields(data *framework.FieldData) (otpki.IssueRequest, ResponseOptions
 		return req, options, err
 	}
 	req.OtherSANs, err = parseOtherSANs(others)
+	if err != nil {
+		return req, options, err
+	}
+	return req, options, nil
+}
+
+func ParseCommonFields(data *framework.FieldData) (otpki.EnrollmentOptions, ResponseOptions, error) {
+	var req otpki.EnrollmentOptions
+	var options ResponseOptions
+	stringsByName := make(map[string]string)
+	for _, name := range []string{"ttl", "not_after", "format"} {
+		value, err := fields.Get[string](data, name)
+		if err != nil {
+			return req, options, err
+		}
+		stringsByName[name] = value
+	}
+	options.Format = stringsByName["format"]
+	if options.Format != "pem" && options.Format != "der" && options.Format != "pem_bundle" {
+		return req, options, fmt.Errorf("format must be pem, der, or pem_bundle")
+	}
+	var err error
+	options.RemoveRoots, err = fields.Get[bool](data, "remove_roots_from_chain")
 	if err != nil {
 		return req, options, err
 	}
